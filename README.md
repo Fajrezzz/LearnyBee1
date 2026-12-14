@@ -23,6 +23,12 @@ If Supabase environment values are absent, sign-in and registration stay unavail
 - When an authenticated email matches an older LearnyBee local profile, available legacy progress is imported only into empty/default cloud fields; existing cloud values take precedence. The old local profile is removed after profile loading succeeds.
 - The browser keeps an authentication session and language preference. Clearing browser data signs the current browser out but does not delete the cloud profile; use **Settings → Delete account** for that request.
 
+## Browser install and offline behavior
+
+- The web app manifest, brand-derived app icons, and production-only service worker enable installation where the browser supports it. Installation/service workers require HTTPS (or a local development origin).
+- The service worker keeps only the localized offline fallback page and LearnyBee logo in Cache Storage. It does not cache API responses, account/session data, or progress.
+- Offline mode is intentionally limited to a clear reconnect screen; signing in, loading uncached app features, and saving progress to Supabase require a network connection. It is not a full offline workspace.
+
 ## Prototype notes
 
 - Tutor Bee replies, material summaries, page-translation previews, contact submission, sample transactions/business costs, and mock-test questions are illustrative/local examples; they are not connected to an AI provider or message-delivery service.

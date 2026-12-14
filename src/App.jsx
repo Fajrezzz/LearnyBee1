@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import {
   ArrowLeft, ArrowRight, BookOpen, BriefcaseBusiness, Check, ChevronDown, ChevronRight,
   CircleHelp, Flame, Globe2, GraduationCap, Languages, LogOut, Menu, Settings, Sparkles,
-  UserRound, X, Heart, Users, ShieldCheck, Lightbulb, Compass, ArrowUpRight
+  UserRound, X, Heart, Users, ShieldCheck, Lightbulb, Compass, ArrowUpRight, WifiOff
 } from 'lucide-react';
 import { LOCALES, t, ACADEMY_TITLES } from './i18n.js';
 import { founders, faqs } from './data.js';
@@ -51,18 +51,94 @@ const readLocal = (key, fallback) => {
 const dateStamp = (date = new Date()) => localDateKey(date);
 const studentPages = new Set(['summary', 'quiz', 'planner', 'focus', 'tutor', 'learn', 'games', 'utbk', 'tryout']);
 const businessPages = new Set(['bookkeeping', 'hpp', 'ideas', 'marketing']);
+const APP_PAGES = new Set(['landing', 'mode-select', 'dashboard', ...PUBLIC_PAGES, ...STUDENT_NAV.map(([id]) => id), ...BUSINESS_NAV.map(([id]) => id)]);
+const HISTORY_ROUTE_KEY = '__learnybeeRoute';
 const activityKinds = new Set(['material', 'quiz', 'tryout', 'lesson', 'game', 'focus', 'planner']);
+
+function readHistoryRoute(state = typeof window === 'undefined' ? null : window.history?.state) {
+  const route = state && typeof state === 'object' ? state[HISTORY_ROUTE_KEY] : null;
+  if (!route || !APP_PAGES.has(route.page)) return null;
+  return {
+    page: route.page,
+    authTab: route.authTab === 'signup' ? 'signup' : 'signin',
+    publicReturn: APP_PAGES.has(route.publicReturn) ? route.publicReturn : 'dashboard',
+    index: Number.isSafeInteger(route.index) && route.index >= 0 ? route.index : 0,
+  };
+}
+
+function writeHistoryRoute(page, { replace = false, index, authTab, publicReturn } = {}) {
+  if (typeof window === 'undefined' || !window.history?.pushState) return null;
+  const current = readHistoryRoute();
+  const route = {
+    page,
+    authTab: authTab === 'signup' || authTab === 'signin' ? authTab : current?.authTab || 'signin',
+    publicReturn: APP_PAGES.has(publicReturn) ? publicReturn : current?.publicReturn || 'dashboard',
+    index: Number.isSafeInteger(index) && index >= 0 ? index : replace ? current?.index || 0 : (current?.index ?? 0) + 1,
+  };
+  const state = window.history.state && typeof window.history.state === 'object' ? window.history.state : {};
+  try {
+    window.history[replace ? 'replaceState' : 'pushState']({ ...state, [HISTORY_ROUTE_KEY]: route }, '', window.location.href);
+    return route;
+  } catch { return null; }
+}
+
+function routeAllowedForSession(target, user, modeConfirmed) {
+  if (!APP_PAGES.has(target)) return 'landing';
+  if (PUBLIC_PAGES.includes(target)) return target;
+  if (target === 'landing') return user ? (modeConfirmed ? 'dashboard' : 'mode-select') : 'landing';
+  if (!user) return 'landing';
+  if (target === 'mode-select') return 'mode-select';
+  if (!modeConfirmed || !user.mode) return 'mode-select';
+  if (studentPages.has(target) && user.mode !== 'student') return 'dashboard';
+  if (businessPages.has(target) && user.mode !== 'umkm') return 'dashboard';
+  return target;
+}
+
+function scrollToPageTop() {
+  if (typeof window === 'undefined') return;
+  try {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  } catch { try { window.scrollTo(0, 0); } catch { /* scrolling is a progressive enhancement */ } }
+}
 
 function LanguagePicker({ locale, onChange, tFn }) {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
   const current = LOCALES.find((item) => item.code === locale) ?? LOCALES[0];
-  return <div className="language-picker">
-    <button className="language-trigger" type="button" aria-label={tFn('aria.language')} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+  useEffect(() => {
+    if (!open) return undefined;
+    menuRef.current?.querySelector('button')?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); setOpen(false); triggerRef.current?.focus(); }
+    };
+    const closeOutside = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };
+    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOutside);
+    };
+  }, [open]);
+  const handleMenuKeyDown = (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const options = [...(menuRef.current?.querySelectorAll('button') || [])];
+    if (!options.length) return;
+    event.preventDefault();
+    const currentIndex = options.indexOf(document.activeElement);
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+      : (currentIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+    options[nextIndex].focus();
+  };
+  return <div ref={rootRef} className="language-picker">
+    <button ref={triggerRef} className="language-trigger" type="button" aria-label={tFn('aria.language')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
       <Globe2 size={17} strokeWidth={1.8} /><span>{current.native}</span><ChevronDown size={14} className={open ? 'rotate-icon' : ''} />
     </button>
-    {open && <div className="language-menu popover-panel">
+    {open && <div ref={menuRef} className="language-menu popover-panel" role="menu" onKeyDown={handleMenuKeyDown}>
       <div className="language-menu-title">{tFn('account.language')}</div>
-      {LOCALES.map((item) => <button className={`language-option ${locale === item.code ? 'selected' : ''}`} key={item.code} type="button" onClick={() => { onChange(item.code); setOpen(false); }}>
+      {LOCALES.map((item) => <button role="menuitemradio" aria-checked={locale === item.code} className={`language-option ${locale === item.code ? 'selected' : ''}`} key={item.code} type="button" onClick={() => { onChange(item.code); setOpen(false); triggerRef.current?.focus(); }}>
         <span>{item.native}</span>{locale === item.code && <Check size={15} />}
       </button>)}
       <p className="language-note">{tFn('language.note')}</p>
@@ -100,8 +176,10 @@ function AuthLanding({ locale, onLanguage, tFn, onSubmit, onResetPassword, backe
     if (!form.email.trim() || !form.password || (tab === 'signup' && !form.name.trim())) { setError(tFn('auth.required')); return; }
     if (tab === 'signup' && form.password.length < 8) { setError(tFn('auth.passwordLength')); return; }
     setBusy(true);
-    try { await onSubmit({ ...form, type: tab }); }
-    catch (err) { setError(err?.message || tFn('auth.invalid')); }
+    try {
+      const outcome = await onSubmit({ ...form, type: tab });
+      if (outcome === 'confirmation-required') setTab('signin');
+    } catch (err) { setError(err?.message || tFn('auth.invalid')); }
     finally { setBusy(false); }
   };
   return <>
@@ -146,13 +224,56 @@ function AuthLanding({ locale, onLanguage, tFn, onSubmit, onResetPassword, backe
 function AppHeader({ user, page, locale, onLanguage, tFn, onNavigate, onOpenSettings, onOpenFounders, onLogout }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const toggleRef = useRef(null);
   const navItems = user.mode === 'umkm' ? BUSINESS_NAV : STUDENT_NAV;
   useEffect(() => {
-    if (!mobileOpen) return undefined;
-    const closeOnEscape = (event) => { if (event.key === 'Escape') setMobileOpen(false); };
+    if (!mobileOpen && !accountOpen) return undefined;
+    if (accountOpen) document.querySelector('.account-menu button')?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      if (mobileOpen) { setMobileOpen(false); toggleRef.current?.focus(); }
+      if (accountOpen) setAccountOpen(false);
+    };
+    const closeOutside = (event) => {
+      const target = event.target;
+      if (!target?.closest?.('.account-area')) setAccountOpen(false);
+      if (!target?.closest?.('.app-header')) setMobileOpen(false);
+    };
     document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [mobileOpen]);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOutside);
+    };
+  }, [accountOpen, mobileOpen]);
+  useEffect(() => { setMobileOpen(false); setAccountOpen(false); }, [page]);
+  const handleNavKeyDown = (event) => {
+    const currentButton = event.target.closest?.('.app-nav-link');
+    if (!currentButton) return;
+    const compact = window.matchMedia?.('(max-width: 1399px)').matches ?? false;
+    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+    const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    if (!horizontal && !(compact && vertical) && event.key !== 'Home' && event.key !== 'End') return;
+    const buttons = [...(event.currentTarget.querySelectorAll('.app-nav-link') || [])];
+    if (!buttons.length) return;
+    const currentIndex = buttons.indexOf(currentButton);
+    const rtl = document.documentElement.dir === 'rtl';
+    const direction = (event.key === 'ArrowDown' || (event.key === 'ArrowRight' && !rtl) || (event.key === 'ArrowLeft' && rtl)) ? 1 : -1;
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : (currentIndex + direction + buttons.length) % buttons.length;
+    event.preventDefault();
+    buttons[nextIndex].focus();
+  };
+  const handleAccountMenuKeyDown = (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const buttons = [...(event.currentTarget.querySelectorAll('[role="menuitem"]') || [])];
+    if (!buttons.length) return;
+    event.preventDefault();
+    const currentIndex = buttons.indexOf(document.activeElement);
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : (currentIndex + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[nextIndex].focus();
+  };
   return <header className="app-header">
     <div className="app-header-main">
       <Brand compact onClick={() => onNavigate('dashboard')} />
@@ -160,24 +281,24 @@ function AppHeader({ user, page, locale, onLanguage, tFn, onNavigate, onOpenSett
         {user.mode === 'student' && <div className="streak-pill"><Flame size={17} fill="currentColor" /><strong>{user.streakDisplay ?? 0}</strong><span>{tFn('streak.title')}</span></div>}
         <LanguagePicker locale={locale} onChange={onLanguage} tFn={tFn} />
         <div className="account-area">
-          <button className="account-trigger" type="button" aria-label={tFn('aria.profile')} aria-expanded={accountOpen} onClick={() => setAccountOpen((value) => !value)}>
+          <button className="account-trigger" type="button" aria-label={tFn('aria.profile')} aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen((value) => !value)}>
             <span className="avatar">{user.name?.trim()?.[0]?.toUpperCase() || 'B'}</span><span className="account-name">{user.name?.split(' ')[0]}</span><ChevronDown size={15} />
           </button>
-          {accountOpen && <div className="account-menu popover-panel">
+          {accountOpen && <div className="account-menu popover-panel" role="menu" onKeyDown={handleAccountMenuKeyDown}>
             <div className="account-menu-summary"><span className="avatar avatar-large">{user.name?.trim()?.[0]?.toUpperCase() || 'B'}</span><div><strong>{user.name}</strong><small>{user.email}</small></div></div>
-            <button type="button" onClick={() => { setAccountOpen(false); onOpenSettings(); }}><Settings size={16} />{tFn('account.settings')}</button>
-            <button type="button" onClick={() => { setAccountOpen(false); onOpenFounders(); }}><Users size={16} />{tFn('account.founder')}</button>
+            <button role="menuitem" type="button" onClick={() => { setAccountOpen(false); onOpenSettings(); }}><Settings size={16} />{tFn('account.settings')}</button>
+            <button role="menuitem" type="button" onClick={() => { setAccountOpen(false); onOpenFounders(); }}><Users size={16} />{tFn('account.founder')}</button>
             <div className="account-menu-divider" />
-            <button className="logout-option" type="button" onClick={() => { setAccountOpen(false); onLogout(); }}><LogOut size={16} />{tFn('account.logout')}</button>
+            <button role="menuitem" className="logout-option" type="button" onClick={() => { setAccountOpen(false); onLogout(); }}><LogOut size={16} />{tFn('account.logout')}</button>
           </div>}
         </div>
-        <button className="mobile-menu-toggle" type="button" aria-label={tFn('aria.menu')} aria-controls="app-primary-nav" aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}>{mobileOpen ? <X size={19} /> : <Menu size={19} />}</button>
+        <button ref={toggleRef} className="mobile-menu-toggle" type="button" aria-label={tFn('aria.menu')} aria-controls="app-primary-nav" aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}>{mobileOpen ? <X size={19} /> : <Menu size={19} />}</button>
       </div>
     </div>
-    <nav id="app-primary-nav" className={`app-nav ${mobileOpen ? 'is-open' : ''}`} aria-label="Main navigation">
+    <nav id="app-primary-nav" className={`app-nav ${mobileOpen ? 'is-open' : ''}`} aria-label="Main navigation" onKeyDown={handleNavKeyDown}>
       {navItems.map(([id, key, iconName]) => {
         const Icon = NAV_ICON[iconName] || BookOpen;
-        return <button key={id} type="button" className={`app-nav-link ${page === id ? 'active' : ''}`} onClick={() => { onNavigate(id); setMobileOpen(false); }}><Icon size={15} /><span>{tFn(key)}</span></button>;
+        return <button key={id} type="button" aria-current={page === id ? 'page' : undefined} className={`app-nav-link ${page === id ? 'active' : ''}`} onClick={() => { onNavigate(id); setMobileOpen(false); }}><Icon size={15} /><span>{tFn(key)}</span></button>;
       })}
     </nav>
   </header>;
@@ -299,7 +420,50 @@ function PublicPage({ page, locale, tFn, onBack, notify }) {
   </section>;
 }
 
-function PasswordRecoveryModal({ tFn, onSubmit }) {
+function useModalAccessibility(onClose) {
+  const dialogRef = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    const previousFocus = document.activeElement;
+    const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const getFocusable = () => [...dialog.querySelectorAll(focusableSelector)].filter((element) => {
+      const style = window.getComputedStyle(element);
+      return !element.disabled && !element.closest('[hidden]') && style.display !== 'none' && style.visibility !== 'hidden';
+    });
+    const initialFocus = getFocusable()[0] || dialog;
+    if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+    try { initialFocus.focus({ preventScroll: true }); } catch { initialFocus.focus(); }
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (!focusable.length) { event.preventDefault(); dialog.focus(); return; }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    dialog.addEventListener('keydown', handleKeyDown);
+    return () => {
+      dialog.removeEventListener('keydown', handleKeyDown);
+      const fallbackFocus = document.querySelector('.account-trigger, .mobile-menu-toggle');
+      const restoreFocus = previousFocus?.isConnected && previousFocus !== document.body ? previousFocus : fallbackFocus;
+      if (restoreFocus?.isConnected) {
+        try { restoreFocus.focus({ preventScroll: true }); } catch { restoreFocus.focus?.(); }
+      }
+    };
+  }, []);
+  return dialogRef;
+}
+
+function PasswordRecoveryModal({ tFn, onSubmit, onClose }) {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
@@ -314,7 +478,9 @@ function PasswordRecoveryModal({ tFn, onSubmit }) {
     catch (err) { setError(err?.message || tFn('auth.serviceError')); }
     finally { setBusy(false); }
   };
-  return <div className="modal-backdrop recovery-backdrop"><section className="modal-card recovery-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
+  const dialogRef = useModalAccessibility(onClose);
+  return <div className="modal-backdrop recovery-backdrop"><section ref={dialogRef} className="modal-card recovery-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
+    <button className="modal-close" type="button" onClick={onClose} aria-label={tFn('aria.close')}><X size={19} /></button>
     <div className="modal-icon"><ShieldCheck size={22} /></div><span className="mini-eyebrow">LEARNYBEE</span><h2 id="recovery-title">{tFn('auth.recoveryTitle')}</h2>
     <form className="auth-form" onSubmit={handleSubmit}>
       <label>{tFn('auth.newPassword')}<input autoComplete="new-password" type="password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
@@ -337,7 +503,8 @@ function SettingsModal({ user, locale, tFn, onClose, onSave, onChangeMode, onLan
     try { setSaved(Boolean(await onSave({ name: name.trim(), email: email.trim().toLowerCase() }))); }
     finally { setSaving(false); }
   };
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className="modal-card settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  const dialogRef = useModalAccessibility(onClose);
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section ref={dialogRef} className="modal-card settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <button className="modal-close" type="button" onClick={onClose} aria-label={tFn('aria.close')}><X size={19} /></button>
     <div className="modal-icon"><Settings size={22} /></div><span className="mini-eyebrow">LEARNYBEE</span><h2 id="settings-title">{tFn('account.settings')}</h2>
     <label>{tFn('account.name')}<input value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} /></label>
@@ -352,7 +519,8 @@ function SettingsModal({ user, locale, tFn, onClose, onSave, onChangeMode, onLan
 
 function ModeChangeModal({ currentMode, tFn, onClose, onConfirm }) {
   const [mode, setMode] = useState(currentMode);
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section className="modal-card mode-modal" role="dialog" aria-modal="true" aria-labelledby="mode-dialog-title">
+  const dialogRef = useModalAccessibility(onClose);
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section ref={dialogRef} className="modal-card mode-modal" role="dialog" aria-modal="true" aria-labelledby="mode-dialog-title">
     <button className="modal-close" type="button" onClick={onClose} aria-label={tFn('aria.close')}><X size={19} /></button><div className="modal-icon"><BriefcaseBusiness size={22} /></div><h2 id="mode-dialog-title">{tFn('mode.confirmTitle')}</h2><p className="muted-copy">{tFn('mode.confirmBody')}</p>
     <div className="mode-modal-options">{['student', 'umkm'].map((choice) => <button type="button" key={choice} className={`mode-mini-option ${mode === choice ? 'selected' : ''}`} onClick={() => setMode(choice)}><span>{choice === 'student' ? <GraduationCap size={19} /> : <BriefcaseBusiness size={19} />}</span><strong>{tFn(choice === 'student' ? 'mode.student' : 'mode.umkm')}</strong><span className="radio-dot">{mode === choice && <span />}</span></button>)}</div>
     <div className="modal-actions"><button className="button button-ghost" type="button" onClick={onClose}>{tFn('common.cancel')}</button><button className="button button-primary" type="button" onClick={() => onConfirm(mode)}>{tFn('account.changeMode')}</button></div>
@@ -375,26 +543,94 @@ export default function App() {
     setUserState(nextUser);
   };
   const [authReady, setAuthReady] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
   const [modeConfirmed, setModeConfirmed] = useState(false);
+  const [initialRoute] = useState(() => readHistoryRoute());
   const [locale, setLocale] = useState(() => {
     const saved = readLocal('learnybee-language', 'id');
     return LOCALES.some((item) => item.code === saved) ? saved : 'id';
   });
-  const [page, setPage] = useState('landing');
-  const [authTab, setAuthTab] = useState('signin');
+  const [page, setPage] = useState(initialRoute?.page || 'landing');
+  const [authTab, setAuthTab] = useState(initialRoute?.authTab || 'signin');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [modeChangeOpen, setModeChangeOpen] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
-  const [publicReturn, setPublicReturn] = useState('dashboard');
+  const [publicReturn, setPublicReturn] = useState(initialRoute?.publicReturn || 'dashboard');
   const [toast, setToast] = useState('');
   const [learningFlow, setLearningFlow] = useState({ step: 0, level: '', subject: '', major: '', semester: 1, course: '', chapter: '' });
   const [academySelection, setAcademySelection] = useState(null);
   const [hppPreset, setHppPreset] = useState(null);
   const toastTimerRef = useRef(null);
   const authHydrationRef = useRef(null);
+  const mainRef = useRef(null);
+  const routeContextRef = useRef({ user, modeConfirmed });
+  const previousPageRef = useRef(page);
+  routeContextRef.current = { user, modeConfirmed };
   const isPublic = PUBLIC_PAGES.includes(page);
   const isRTL = locale === 'ar';
   const tFn = useMemo(() => (key, values) => t(locale, key, values), [locale]);
+
+  const commitPage = useCallback((target, options = {}) => {
+    if (!APP_PAGES.has(target)) return false;
+    const current = readHistoryRoute();
+    const nextAuthTab = options.authTab === 'signup' || options.authTab === 'signin'
+      ? options.authTab
+      : current?.authTab || 'signin';
+    const nextPublicReturn = APP_PAGES.has(options.publicReturn)
+      ? options.publicReturn
+      : current?.publicReturn || 'dashboard';
+    const replace = options.replace === true || current?.page === target;
+    const needsHistoryUpdate = replace || current?.page !== target || options.authTab !== undefined || options.publicReturn !== undefined;
+    if (needsHistoryUpdate) {
+      writeHistoryRoute(target, {
+        replace,
+        index: options.index,
+        authTab: nextAuthTab,
+        publicReturn: nextPublicReturn,
+      });
+    }
+    if (options.authTab === 'signup' || options.authTab === 'signin') setAuthTab(options.authTab);
+    if (APP_PAGES.has(options.publicReturn)) setPublicReturn(options.publicReturn);
+    setPage(target);
+    if (options.scroll !== false) scrollToPageTop();
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    if (!readHistoryRoute()) {
+      writeHistoryRoute(page, { replace: true, index: 0, authTab, publicReturn });
+    }
+    const handlePopState = (event) => {
+      const route = readHistoryRoute(event.state);
+      if (!route) return; // Leave ordinary browser navigation untouched.
+      const context = routeContextRef.current;
+      const target = routeAllowedForSession(route.page, context.user, context.modeConfirmed);
+      setAuthTab(route.authTab);
+      setPublicReturn(route.publicReturn);
+      setSettingsOpen(false);
+      setModeChangeOpen(false);
+      setRecoveryOpen(false);
+      if (target !== route.page) {
+        writeHistoryRoute(target, {
+          replace: true,
+          index: route.index,
+          authTab: route.authTab,
+          publicReturn: route.publicReturn,
+        });
+      }
+      setPage(target);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (previousPageRef.current === page) return;
+    previousPageRef.current = page;
+    try { mainRef.current?.focus({ preventScroll: true }); }
+    catch { mainRef.current?.focus(); }
+  }, [page]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -402,6 +638,17 @@ export default function App() {
     document.documentElement.lang = locale;
     document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
   }, [locale, isRTL]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const updateConnectionState = () => setIsOnline(typeof navigator === 'undefined' || navigator.onLine !== false);
+    window.addEventListener('online', updateConnectionState);
+    window.addEventListener('offline', updateConnectionState);
+    return () => {
+      window.removeEventListener('online', updateConnectionState);
+      window.removeEventListener('offline', updateConnectionState);
+    };
+  }, []);
 
   const notify = useCallback((message) => {
     setToast(message);
@@ -457,7 +704,8 @@ export default function App() {
         authHydrationRef.current = null;
         setModeConfirmed(false);
         setUser(null);
-        setPage((current) => PUBLIC_PAGES.includes(current) ? current : 'landing');
+        const currentPage = readHistoryRoute()?.page || 'landing';
+        commitPage(PUBLIC_PAGES.includes(currentPage) ? currentPage : 'landing', { replace: true });
         setAuthReady(true);
         return;
       }
@@ -472,12 +720,13 @@ export default function App() {
         if (!mounted) return;
         setUser(profile);
         setLocale(profile.language || 'id');
-        setPage('mode-select');
+        const currentPage = readHistoryRoute()?.page || 'landing';
+        commitPage(PUBLIC_PAGES.includes(currentPage) ? currentPage : 'mode-select', { replace: true });
         setAuthReady(true);
       } catch (error) {
         console.error('Unable to load the signed-in LearnyBee profile:', error);
         authHydrationRef.current = null;
-        setPage('landing');
+        commitPage('landing', { replace: true });
         setAuthReady(true);
         notify(t(locale, 'auth.profileLoadFailed'));
       }
@@ -487,7 +736,8 @@ export default function App() {
         authHydrationRef.current = null;
         setModeConfirmed(false);
         setUser(null);
-        setPage((current) => PUBLIC_PAGES.includes(current) ? current : 'landing');
+        const currentPage = readHistoryRoute()?.page || 'landing';
+        commitPage(PUBLIC_PAGES.includes(currentPage) ? currentPage : 'landing', { replace: true });
         setAuthReady(true);
         return;
       }
@@ -547,33 +797,37 @@ export default function App() {
   };
   const goToPublic = (target) => {
     if (!PUBLIC_PAGES.includes(target)) return;
-    setPublicReturn(page === 'landing' ? 'landing' : (isPublic ? publicReturn : page));
-    setPage(target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const returnTarget = page === 'landing' ? 'landing' : (isPublic ? publicReturn : page);
+    commitPage(target, { publicReturn: returnTarget });
   };
   const navigate = (target) => {
     if (PUBLIC_PAGES.includes(target)) { goToPublic(target); return; }
     if (!user) { openAuth(); return; }
-    if (!modeConfirmed || !user.mode) { setPage('mode-select'); return; }
+    if (!modeConfirmed || !user.mode) { commitPage('mode-select', { replace: true }); return; }
     if (studentPages.has(target) && user.mode !== 'student') {
-      setPage('dashboard');
+      commitPage('dashboard', { replace: true });
       notify(tFn('mode.accessDenied'));
       return;
     }
     if (businessPages.has(target) && user.mode !== 'umkm') {
-      setPage('dashboard');
+      commitPage('dashboard', { replace: true });
       notify(tFn('mode.accessDenied'));
       return;
     }
     if (target === 'learn') setLearningFlow(user.lastLearningFlow || { step: 0, level: '', subject: '', major: '', semester: user.lastSemester || 1, course: '', chapter: '' });
     if (target === 'academy') setAcademySelection(user.lastAcademySelection || null);
-    setPage(target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    commitPage(target);
   };
   const openAuth = (tab = 'signin') => {
-    setAuthTab(tab);
-    setPage('landing');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    commitPage('landing', { authTab: tab, replace: page === 'landing' });
+  };
+  const goBack = (fallbackTarget = user ? (modeConfirmed ? 'dashboard' : 'mode-select') : 'landing') => {
+    const current = readHistoryRoute();
+    if (current?.index > 0 && typeof window !== 'undefined') {
+      window.history.back();
+      return;
+    }
+    commitPage(routeAllowedForSession(fallbackTarget, user, modeConfirmed), { replace: true });
   };
 
   const localizeAuthError = (error) => {
@@ -600,15 +854,15 @@ export default function App() {
       if (error) throw new Error(localizeAuthError(error));
       if (!data.user) throw new Error(tFn('auth.serviceError'));
       if (!data.session) {
-        setAuthTab('signin');
+        commitPage('landing', { replace: true, authTab: 'signin' });
         setToast(tFn('auth.confirmationSent'));
-        return;
+        return 'confirmation-required';
       }
       setModeConfirmed(false);
       const profile = await loadAuthProfile(data.user);
       setUser(profile);
       setLocale(profile.language || locale);
-      setPage('mode-select');
+      commitPage('mode-select', { replace: true });
       setToast('');
       return;
     }
@@ -619,7 +873,7 @@ export default function App() {
     const profile = await loadAuthProfile(data.user);
     setUser(profile);
     setLocale(profile.language || locale);
-    setPage('mode-select');
+    commitPage('mode-select', { replace: true });
     setToast('');
   };
   const resetPassword = async (email) => {
@@ -641,7 +895,7 @@ export default function App() {
     if (!['student', 'umkm'].includes(mode)) return;
     if (!await updateProfile({ mode })) return;
     setModeConfirmed(true);
-    setPage('dashboard');
+    commitPage('dashboard');
     notify(tFn('mode.ready'));
   };
   const confirmMode = async (mode) => {
@@ -650,7 +904,7 @@ export default function App() {
     setModeConfirmed(true);
     setModeChangeOpen(false);
     setSettingsOpen(false);
-    setPage('dashboard');
+    commitPage('dashboard', { replace: true });
     notify(tFn('mode.updated'));
   };
   const saveSettings = async (fields) => {
@@ -687,13 +941,11 @@ export default function App() {
       authHydrationRef.current = null;
       setModeConfirmed(false);
       setUser(null);
-      setPage('landing');
-      setAuthTab('signin');
+      commitPage('landing', { replace: true, authTab: 'signin' });
       setSettingsOpen(false);
       setModeChangeOpen(false);
       setRecoveryOpen(false);
       notify(tFn('account.deleted'));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
       console.error('Account deletion failed:', error);
       notify(tFn('account.deleteFailed'));
@@ -707,12 +959,10 @@ export default function App() {
     authHydrationRef.current = null;
     setModeConfirmed(false);
     setUser(null);
-    setPage('landing');
-    setAuthTab('signin');
+    commitPage('landing', { replace: true, authTab: 'signin' });
     setSettingsOpen(false);
     setModeChangeOpen(false);
     setToast('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const markActivity = async (kind, extra = {}) => {
     if (!activityKinds.has(kind)) return false;
@@ -792,13 +1042,13 @@ export default function App() {
     if (!Number.isFinite(amount) || amount <= 0) return;
     const transaction = { ...record, amount, id: `idea-${globalThis.crypto?.randomUUID?.() || Date.now()}`, type: 'expense', date: dateStamp() };
     if (!await updateProfile((profile) => ({ transactions: [...(profile.transactions || []), transaction] }))) return;
-    setPage('bookkeeping');
+    commitPage('bookkeeping');
     notify(tFn('business.recorded'));
   };
   const openHppPreset = async (preset) => {
     if (!await updateProfile({ hppPreset: preset })) return;
     setHppPreset(preset);
-    setPage('hpp');
+    commitPage('hpp');
   };
   const saveLearningFlow = (nextFlow) => {
     const resolved = typeof nextFlow === 'function' ? nextFlow(learningFlow) : nextFlow;
@@ -824,20 +1074,21 @@ export default function App() {
 
   useEffect(() => {
     if (isPublic || page === 'landing') return;
-    if (!user) { setPage('landing'); return; }
-    if (!modeConfirmed || !user.mode) { if (page !== 'mode-select') setPage('mode-select'); return; }
-    if (routeMode && routeMode !== user.mode) setPage('dashboard');
-  }, [isPublic, modeConfirmed, page, routeMode, user]);
+    if (!user) { commitPage('landing', { replace: true }); return; }
+    if (!modeConfirmed || !user.mode) { if (page !== 'mode-select') commitPage('mode-select', { replace: true }); return; }
+    if (routeMode && routeMode !== user.mode) commitPage('dashboard', { replace: true });
+  }, [commitPage, isPublic, modeConfirmed, page, routeMode, user]);
 
   if (!authReady) return <div className="auth-loading-screen" role="status"><span className="small-spinner" />{tFn('common.loading')}</div>;
   return <div className={`app-root ${isRTL ? 'rtl-app' : ''}`} dir={isRTL ? 'rtl' : 'ltr'}>
     {user && page !== 'landing' && page !== 'mode-select' ? <AppHeader user={currentUser} page={page} locale={locale} onLanguage={changeLanguage} tFn={tFn} onNavigate={navigate} onOpenSettings={() => setSettingsOpen(true)} onOpenFounders={() => goToPublic('founders')} onLogout={signOut} /> : null}
     {user && page === 'mode-select' && <OnboardingHeader user={user} locale={locale} onLanguage={changeLanguage} tFn={tFn} onLogout={signOut} />}
-    {!user && page !== 'landing' && <GuestHeader locale={locale} onLanguage={changeLanguage} tFn={tFn} onSignIn={(tab) => openAuth(tab || 'signin')} onAbout={() => goToPublic('company')} onHome={() => setPage('landing')} />}
-    <main className={`main-content ${isPublic ? 'public-main' : ''}`}>
+    {!user && page !== 'landing' && <GuestHeader locale={locale} onLanguage={changeLanguage} tFn={tFn} onSignIn={(tab) => openAuth(tab || 'signin')} onAbout={() => goToPublic('company')} onHome={() => commitPage('landing')} />}
+    {!isOnline && <div className="offline-status" role="status" aria-live="polite"><WifiOff size={17} aria-hidden="true" /><span>{tFn('common.offlineNotice')}</span></div>}
+    <main ref={mainRef} id="main-content" tabIndex={-1} className={`main-content ${isPublic ? 'public-main' : ''}`}>
       {page === 'landing' && <AuthLanding key={authTab} locale={locale} onLanguage={changeLanguage} tFn={tFn} onSubmit={handleAuth} onResetPassword={resetPassword} backendReady={backendConfigured} onAbout={() => goToPublic('company')} onPublic={goToPublic} initialTab={authTab} toast={toast} />}
       {page === 'mode-select' && user && <ModeChooser tFn={tFn} user={user} onChoose={chooseMode} />}
-      {isPublic && <PublicPage page={page} locale={locale} tFn={tFn} onBack={() => setPage(publicReturn === 'landing' && user ? 'dashboard' : publicReturn)} notify={notify} />}
+      {isPublic && <PublicPage page={page} locale={locale} tFn={tFn} onBack={() => goBack(publicReturn === 'landing' && user ? 'dashboard' : publicReturn)} notify={notify} />}
       <Suspense fallback={<div className="page-loading-state" role="status"><span className="small-spinner" />{tFn('common.loading')}</div>}>
       {modeConfirmed && user?.mode && !isPublic && page !== 'landing' && page !== 'mode-select' && <>
         {page === 'dashboard' && <DashboardView user={currentUser} locale={locale} tFn={tFn} navigate={navigate} />}
@@ -861,7 +1112,7 @@ export default function App() {
     <SiteFooter locale={locale} tFn={tFn} onPublic={goToPublic} />
     {settingsOpen && user && <SettingsModal user={user} locale={locale} tFn={tFn} onClose={() => setSettingsOpen(false)} onSave={saveSettings} onChangeMode={() => { setSettingsOpen(false); setModeChangeOpen(true); }} onLanguage={changeLanguage} onDelete={deleteAccount} />}
     {modeChangeOpen && user && <ModeChangeModal currentMode={user.mode} tFn={tFn} onClose={() => setModeChangeOpen(false)} onConfirm={confirmMode} />}
-    {recoveryOpen && <PasswordRecoveryModal tFn={tFn} onSubmit={submitRecoveredPassword} />}
+    {recoveryOpen && <PasswordRecoveryModal tFn={tFn} onSubmit={submitRecoveredPassword} onClose={() => setRecoveryOpen(false)} />}
     <Toast message={toast} onDismiss={() => setToast('')} />
   </div>;
 }
