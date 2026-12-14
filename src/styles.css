@@ -1236,3 +1236,15 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
 .danger-link { margin-top: 15px; padding: 4px 0; border: 0; color: #b85e5e; background: transparent; cursor: pointer; font-size: 10px; font-weight: 700; }
 .danger-link:hover { color: #933b3b; text-decoration: underline; }
 .quick-countdown { display: inline-flex; align-items: center; gap: 5px; color: #a66f4e; border-radius: 99px; padding: 5px 8px; background: #fff0e4; font-size: 10px; font-weight: 700; }
+.task-actions, .transaction-actions { display: flex; align-items: center; gap: 3px; }
+.target-progress-caption { display: block; margin: 5px 0; color: #766d80; font-size: 10px; }
+.radar-empty { display: grid; min-height: 220px; place-content: center; justify-items: center; gap: 10px; padding: 20px; color: #9176ad; text-align: center; }
+.radar-empty p { max-width: 260px; margin: 0; color: #786e82; font-size: 12px; line-height: 1.6; }
+.radar-subtest-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 7px 0 9px; }
+.radar-subtest-legend span { padding: 4px 8px; border-radius: 99px; color: #655574; background: #f3eef8; font-size: 9px; }
+.empty-subtest-note { margin: 0; padding: 18px; color: #83798d; font-size: 12px; text-align: center; }
+.recovery-backdrop { z-index: 120; }
+.recovery-modal { width: min(100%, 430px); }
+.recovery-modal .auth-form { margin-top: 18px; }
+.recovery-modal .button:disabled { opacity: .65; cursor: wait; }
+.page-loading-state { display: flex; min-height: 35vh; align-items: center; justify-content: center; gap: 10px; color: #756b81; font-size: 13px; }
