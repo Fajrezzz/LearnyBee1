@@ -313,7 +313,7 @@ export const faqs = [
   ['Bagaimana cara mendaftar?', 'Pilih Daftar, isi nama, email, dan kata sandi. Konfirmasi email untuk menyelesaikan pendaftaran; profil dan progres tersimpan pada akun Supabase.'],
   ['Bagaimana cara mengganti mode?', 'Buka menu akun, pilih Pengaturan, lalu Ganti Mode. Konfirmasi pilihanmu.'],
   ['Apa beda mode Pelajar dan UMKM?', 'Mode Pelajar berisi alat belajar dan latihan. Mode UMKM berisi alat pencatatan dan pengembangan usaha.'],
-  ['Bagaimana Ringkas Materi bekerja?', 'Pilih sumber dan kirim teks untuk membuat ringkasan contoh. Pemrosesan AI belum tersambung di demo ini.'],
+  ['Bagaimana Ringkas Materi bekerja?', 'Tempel teks atau unggah file TXT maupun PDF yang teksnya dapat dipilih. Ringkasan dibuat di browser dan catatan bisa diunduh; materi tidak dikirim ke AI atau diunggah. Subtitle YouTube perlu ditempel sendiri, sedangkan PDF pindai memerlukan OCR.'],
   ['Apakah LearnyBee gratis?', 'Ini prototipe akademik. Tidak ada transaksi atau pembelian sungguhan dalam demo.'],
   ['Apakah data saya aman?', 'Profil dan progres tersimpan di database Supabase proyek ini. Kebijakan keamanan tingkat baris (RLS) membatasi setiap akun pada profilnya sendiri. Hindari informasi sensitif; menghapus data browser tidak menghapus data cloud.'],
   ['Bagaimana cara menghubungi kami?', 'Gunakan pautan e-mel pada halaman Kontak. Formulir dan tautan media sosial masih contoh dan belum mengirim pesan.'],
