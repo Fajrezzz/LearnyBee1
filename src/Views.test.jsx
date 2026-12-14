@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { BookkeepingView, IdeasView, PlannerView, UtbkView } from './Views.jsx';
+import { AcademyView, BookkeepingView, IdeasView, PlannerView, UtbkView } from './Views.jsx';
 import { businessCategories, businessIdeas } from './data.js';
 import { defaultProfile } from './lib/profile.js';
 import { t } from './i18n.js';
@@ -16,6 +16,11 @@ function ProfileHarness({ initialProfile, children: renderChild }) {
     return true;
   };
   return renderChild(profile, updateProfile);
+}
+
+function AcademyHarness({ user, updateUser }) {
+  const [selection, setSelection] = useState(null);
+  return <AcademyView user={user} updateUser={updateUser} locale="id" tFn={tFn} selection={selection} setSelection={setSelection} navigate={vi.fn()} />;
 }
 
 describe('UMKM business ideas', () => {
@@ -98,6 +103,31 @@ describe('learner and UMKM views', () => {
     fireEvent.change(screen.getByRole('spinbutton', { name: tFn('utbk.target') }), { target: { value: '700' } });
     fireEvent.click(screen.getByRole('button', { name: tFn('utbk.setTarget') }));
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ utbkTarget: 700 }));
+  });
+
+  it('saves Business Academy worksheets to the current mode and restores them later', async () => {
+    const initialProfile = { ...defaultProfile(), mode: 'umkm', academyData: {} };
+    let savedProfile = initialProfile;
+    const updateUser = vi.fn(async (patch) => {
+      const changes = typeof patch === 'function' ? patch(savedProfile) : patch;
+      savedProfile = { ...savedProfile, ...changes };
+      return true;
+    });
+    const app = render(<AcademyHarness user={savedProfile} updateUser={updateUser} />);
+
+    fireEvent.click(document.querySelector('.academy-card'));
+    fireEvent.click(screen.getByRole('button', { name: tFn('academy.apply') }));
+    fireEvent.change(screen.getByLabelText('Nama usaha'), { target: { value: 'Dapur Sore' } });
+    fireEvent.click(screen.getByRole('button', { name: tFn('common.save') }));
+    expect(await screen.findByText(tFn('account.savedCloud'))).toBeTruthy();
+    expect(savedProfile.academyData.umkm['0'].values.name).toBe('Dapur Sore');
+    expect(savedProfile.academyData.student).toBeUndefined();
+
+    app.unmount();
+    render(<AcademyHarness user={savedProfile} updateUser={updateUser} />);
+    fireEvent.click(document.querySelector('.academy-card'));
+    fireEvent.click(screen.getByRole('button', { name: tFn('academy.apply') }));
+    expect(screen.getByLabelText('Nama usaha').value).toBe('Dapur Sore');
   });
 
   it('supports creating, editing, and deleting real bookkeeping transactions', async () => {

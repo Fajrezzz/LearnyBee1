@@ -1,7 +1,7 @@
 export const founders = [
   { nameKey: 'public.nameOne', roleKey: 'public.ceoRole', descKey: 'public.ceoDesc', image: '/assets/founder-salsabilla.jpg' },
-  { nameKey: 'public.nameTwo', roleKey: 'public.financeRole', descKey: 'public.financeDesc', image: '/assets/founder-aurelia.jpg' },
-  { nameKey: 'public.nameThree', roleKey: 'public.marketingRole', descKey: 'public.marketingDesc', image: '/assets/founder-azura.jpg' },
+  { nameKey: 'public.nameTwo', roleKey: 'public.financeRole', descKey: 'public.financeDesc', image: '/assets/founder-azura.jpg' },
+  { nameKey: 'public.nameThree', roleKey: 'public.marketingRole', descKey: 'public.marketingDesc', image: '/assets/founder-aurelia.jpg' },
   { nameKey: 'public.nameFour', roleKey: 'public.hrRole', descKey: 'public.hrDesc', image: '/assets/founder-kayla.jpg' },
   { nameKey: 'public.nameFive', roleKey: 'public.opsRole', descKey: 'public.opsDesc', image: '/assets/founder-dimas.jpg' },
 ];

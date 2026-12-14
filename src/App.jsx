@@ -147,6 +147,12 @@ function AppHeader({ user, page, locale, onLanguage, tFn, onNavigate, onOpenSett
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const navItems = user.mode === 'umkm' ? BUSINESS_NAV : STUDENT_NAV;
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setMobileOpen(false); };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [mobileOpen]);
   return <header className="app-header">
     <div className="app-header-main">
       <Brand compact onClick={() => onNavigate('dashboard')} />
@@ -165,10 +171,10 @@ function AppHeader({ user, page, locale, onLanguage, tFn, onNavigate, onOpenSett
             <button className="logout-option" type="button" onClick={() => { setAccountOpen(false); onLogout(); }}><LogOut size={16} />{tFn('account.logout')}</button>
           </div>}
         </div>
-        <button className="mobile-menu-toggle" type="button" aria-label="Menu" onClick={() => setMobileOpen((value) => !value)}><Menu size={19} /></button>
+        <button className="mobile-menu-toggle" type="button" aria-label={tFn('aria.menu')} aria-controls="app-primary-nav" aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}>{mobileOpen ? <X size={19} /> : <Menu size={19} />}</button>
       </div>
     </div>
-    <nav className={`app-nav ${mobileOpen ? 'is-open' : ''}`} aria-label="Main navigation">
+    <nav id="app-primary-nav" className={`app-nav ${mobileOpen ? 'is-open' : ''}`} aria-label="Main navigation">
       {navItems.map(([id, key, iconName]) => {
         const Icon = NAV_ICON[iconName] || BookOpen;
         return <button key={id} type="button" className={`app-nav-link ${page === id ? 'active' : ''}`} onClick={() => { onNavigate(id); setMobileOpen(false); }}><Icon size={15} /><span>{tFn(key)}</span></button>;
@@ -186,7 +192,7 @@ function SiteFooter({ locale, tFn, onPublic }) {
 }
 
 function ModeChooser({ tFn, onChoose, user }) {
-  const [selected, setSelected] = useState('student');
+  const [selected, setSelected] = useState(user?.mode || 'student');
   return <section className="mode-chooser content-wrap">
     <div className="section-kicker"><span className="eyebrow-dot" />{tFn('app.demo')}</div>
     <h1>{tFn('mode.chooseTitle')}</h1><p className="muted-copy">{tFn('mode.chooseBody')}</p>
@@ -369,6 +375,7 @@ export default function App() {
     setUserState(nextUser);
   };
   const [authReady, setAuthReady] = useState(false);
+  const [modeConfirmed, setModeConfirmed] = useState(false);
   const [locale, setLocale] = useState(() => {
     const saved = readLocal('learnybee-language', 'id');
     return LOCALES.some((item) => item.code === saved) ? saved : 'id';
@@ -417,6 +424,27 @@ export default function App() {
     } catch { /* legacy data cleanup must not block sign-in */ }
   };
 
+  const loadAuthProfile = (authUser) => {
+    if (authHydrationRef.current?.id === authUser.id) return authHydrationRef.current.promise;
+    const email = String(authUser.email || '').trim().toLowerCase();
+    const legacyProfiles = readLocal('learnybee-profiles', {});
+    const candidate = legacyProfiles && typeof legacyProfiles === 'object' && !Array.isArray(legacyProfiles)
+      ? legacyProfiles[email]
+      : null;
+    const legacy = String(candidate?.email || '').trim().toLowerCase() === email ? candidate : null;
+    const promise = loadOrCreateProfile(supabase, authUser, readLocal('learnybee-language', 'id'), legacy)
+      .then((profile) => {
+        if (legacy) clearLegacyProfile(email);
+        return profile;
+      })
+      .catch((error) => {
+        if (authHydrationRef.current?.id === authUser.id) authHydrationRef.current = null;
+        throw error;
+      });
+    authHydrationRef.current = { id: authUser.id, promise };
+    return promise;
+  };
+
   useEffect(() => {
     if (!backendConfigured || !supabase) {
       setAuthReady(true);
@@ -427,6 +455,7 @@ export default function App() {
       if (!mounted) return;
       if (!session?.user) {
         authHydrationRef.current = null;
+        setModeConfirmed(false);
         setUser(null);
         setPage((current) => PUBLIC_PAGES.includes(current) ? current : 'landing');
         setAuthReady(true);
@@ -437,21 +466,18 @@ export default function App() {
         try { await authHydrationRef.current.promise; } catch { /* the first request reports the error */ }
         return;
       }
-      const email = String(authUser.email || '').trim().toLowerCase();
-      const legacy = readLocal('learnybee-profiles', {})[email];
-      const promise = loadOrCreateProfile(supabase, authUser, readLocal('learnybee-language', 'id'), legacy);
-      authHydrationRef.current = { id: authUser.id, promise };
+      setModeConfirmed(false);
       try {
-        const profile = await promise;
+        const profile = await loadAuthProfile(authUser);
         if (!mounted) return;
         setUser(profile);
         setLocale(profile.language || 'id');
-        setPage((current) => current === 'landing' ? (profile.mode ? 'dashboard' : 'mode-select') : current);
+        setPage('mode-select');
         setAuthReady(true);
-        if (legacy) clearLegacyProfile(email);
       } catch (error) {
         console.error('Unable to load the signed-in LearnyBee profile:', error);
         authHydrationRef.current = null;
+        setPage('landing');
         setAuthReady(true);
         notify(t(locale, 'auth.profileLoadFailed'));
       }
@@ -459,6 +485,7 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
         authHydrationRef.current = null;
+        setModeConfirmed(false);
         setUser(null);
         setPage((current) => PUBLIC_PAGES.includes(current) ? current : 'landing');
         setAuthReady(true);
@@ -527,7 +554,7 @@ export default function App() {
   const navigate = (target) => {
     if (PUBLIC_PAGES.includes(target)) { goToPublic(target); return; }
     if (!user) { openAuth(); return; }
-    if (!user.mode) { setPage('mode-select'); return; }
+    if (!modeConfirmed || !user.mode) { setPage('mode-select'); return; }
     if (studentPages.has(target) && user.mode !== 'student') {
       setPage('dashboard');
       notify(tFn('mode.accessDenied'));
@@ -549,13 +576,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const legacyForEmail = (email) => {
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    const profiles = readLocal('learnybee-profiles', {});
-    if (!profiles || typeof profiles !== 'object' || Array.isArray(profiles)) return null;
-    const candidate = profiles[normalizedEmail];
-    return String(candidate?.email || '').trim().toLowerCase() === normalizedEmail ? candidate : null;
-  };
   const localizeAuthError = (error) => {
     const message = String(error?.message || '').toLowerCase();
     if (message.includes('email not confirmed')) return tFn('auth.emailUnconfirmed');
@@ -584,24 +604,22 @@ export default function App() {
         setToast(tFn('auth.confirmationSent'));
         return;
       }
-      const legacy = legacyForEmail(normalizedEmail);
-      const profile = await loadOrCreateProfile(supabase, data.user, locale, legacy);
+      setModeConfirmed(false);
+      const profile = await loadAuthProfile(data.user);
       setUser(profile);
-      if (legacy) clearLegacyProfile(normalizedEmail);
       setLocale(profile.language || locale);
-      setPage(profile.mode ? 'dashboard' : 'mode-select');
+      setPage('mode-select');
       setToast('');
       return;
     }
     const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
     if (error) throw new Error(localizeAuthError(error));
     if (!data.user) throw new Error(tFn('auth.invalid'));
-    const legacy = legacyForEmail(normalizedEmail);
-    const profile = await loadOrCreateProfile(supabase, data.user, locale, legacy);
+    setModeConfirmed(false);
+    const profile = await loadAuthProfile(data.user);
     setUser(profile);
-    if (legacy) clearLegacyProfile(normalizedEmail);
     setLocale(profile.language || locale);
-    setPage(profile.mode ? 'dashboard' : 'mode-select');
+    setPage('mode-select');
     setToast('');
   };
   const resetPassword = async (email) => {
@@ -622,12 +640,14 @@ export default function App() {
   const chooseMode = async (mode) => {
     if (!['student', 'umkm'].includes(mode)) return;
     if (!await updateProfile({ mode })) return;
+    setModeConfirmed(true);
     setPage('dashboard');
     notify(tFn('mode.ready'));
   };
   const confirmMode = async (mode) => {
     if (!['student', 'umkm'].includes(mode)) return;
     if (!await updateProfile({ mode })) return;
+    setModeConfirmed(true);
     setModeChangeOpen(false);
     setSettingsOpen(false);
     setPage('dashboard');
@@ -665,6 +685,7 @@ export default function App() {
       clearLegacyProfile(userRef.current.email);
       try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* the account was already removed server-side */ }
       authHydrationRef.current = null;
+      setModeConfirmed(false);
       setUser(null);
       setPage('landing');
       setAuthTab('signin');
@@ -684,6 +705,7 @@ export default function App() {
       if (error) { console.error('Sign out failed:', error); notify(tFn('auth.signOutFailed')); return; }
     }
     authHydrationRef.current = null;
+    setModeConfirmed(false);
     setUser(null);
     setPage('landing');
     setAuthTab('signin');
@@ -803,9 +825,9 @@ export default function App() {
   useEffect(() => {
     if (isPublic || page === 'landing') return;
     if (!user) { setPage('landing'); return; }
-    if (!user.mode) { if (page !== 'mode-select') setPage('mode-select'); return; }
+    if (!modeConfirmed || !user.mode) { if (page !== 'mode-select') setPage('mode-select'); return; }
     if (routeMode && routeMode !== user.mode) setPage('dashboard');
-  }, [isPublic, page, routeMode, user]);
+  }, [isPublic, modeConfirmed, page, routeMode, user]);
 
   if (!authReady) return <div className="auth-loading-screen" role="status"><span className="small-spinner" />{tFn('common.loading')}</div>;
   return <div className={`app-root ${isRTL ? 'rtl-app' : ''}`} dir={isRTL ? 'rtl' : 'ltr'}>
@@ -817,7 +839,7 @@ export default function App() {
       {page === 'mode-select' && user && <ModeChooser tFn={tFn} user={user} onChoose={chooseMode} />}
       {isPublic && <PublicPage page={page} locale={locale} tFn={tFn} onBack={() => setPage(publicReturn === 'landing' && user ? 'dashboard' : publicReturn)} notify={notify} />}
       <Suspense fallback={<div className="page-loading-state" role="status"><span className="small-spinner" />{tFn('common.loading')}</div>}>
-      {user?.mode && !isPublic && page !== 'landing' && page !== 'mode-select' && <>
+      {modeConfirmed && user?.mode && !isPublic && page !== 'landing' && page !== 'mode-select' && <>
         {page === 'dashboard' && <DashboardView user={currentUser} locale={locale} tFn={tFn} navigate={navigate} />}
         {page === 'summary' && <SummaryView locale={locale} tFn={tFn} onComplete={completeSummary} />}
         {page === 'quiz' && <QuizView locale={locale} tFn={tFn} user={currentUser} onComplete={completeQuiz} />}
@@ -832,7 +854,7 @@ export default function App() {
         {page === 'hpp' && user.mode === 'umkm' && <HppView locale={locale} tFn={tFn} preset={hppPreset || user.hppPreset} />}
         {page === 'ideas' && user.mode === 'umkm' && <IdeasView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} onUseHpp={openHppPreset} onRecord={recordIdeaCost} />}
         {page === 'marketing' && user.mode === 'umkm' && <MarketingView locale={locale} tFn={tFn} navigate={navigate} />}
-        {page === 'academy' && <AcademyView user={currentUser} locale={locale} tFn={tFn} selection={academySelection} setSelection={updateAcademySelection} navigate={navigate} />}
+        {page === 'academy' && <AcademyView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} selection={academySelection} setSelection={updateAcademySelection} navigate={navigate} />}
       </>}
       </Suspense>
     </main>
