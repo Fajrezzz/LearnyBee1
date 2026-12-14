@@ -60,13 +60,18 @@ const profile = {
 };
 
 let savedProfile;
+const originalOnLineDescriptor = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
 
 afterEach(() => {
   cleanup();
+  if (originalOnLineDescriptor) Object.defineProperty(window.navigator, 'onLine', originalOnLineDescriptor);
+  else delete window.navigator.onLine;
   vi.clearAllMocks();
 });
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/');
+  window.localStorage.removeItem('learnybee-language');
   window.scrollTo = vi.fn();
   authMocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
   authMocks.onAuthStateChange.mockImplementation(() => ({ data: { subscription: { unsubscribe: vi.fn() } } }));
@@ -138,7 +143,7 @@ describe('LearnyBee authentication shell', () => {
     expect(await screen.findByRole('heading', { name: /Ruang belajarmu/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: t('id', 'aria.profile') }));
-    fireEvent.click(screen.getByRole('button', { name: t('id', 'account.logout') }));
+    fireEvent.click(screen.getByRole('menuitem', { name: t('id', 'account.logout') }));
     fireEvent.change(await screen.findByLabelText(t('id', 'auth.email')), { target: { value: 'student@example.com' } });
     fireEvent.change(screen.getByLabelText(t('id', 'auth.password')), { target: { value: 'long-enough-password' } });
     fireEvent.click(screen.getByRole('button', { name: t('id', 'auth.enter') }));
@@ -150,7 +155,7 @@ describe('LearnyBee authentication shell', () => {
     expect(savedProfile.mode).toBe('umkm');
 
     fireEvent.click(screen.getByRole('button', { name: t('id', 'aria.profile') }));
-    fireEvent.click(screen.getByRole('button', { name: t('id', 'account.logout') }));
+    fireEvent.click(screen.getByRole('menuitem', { name: t('id', 'account.logout') }));
     fireEvent.change(await screen.findByLabelText(t('id', 'auth.email')), { target: { value: 'student@example.com' } });
     fireEvent.change(screen.getByLabelText(t('id', 'auth.password')), { target: { value: 'long-enough-password' } });
     fireEvent.click(screen.getByRole('button', { name: t('id', 'auth.enter') }));
@@ -160,6 +165,24 @@ describe('LearnyBee authentication shell', () => {
     expect(umkmChoice.className).toContain('selected');
     expect(screen.queryByRole('heading', { name: new RegExp(t('id', 'business.dashboard')) })).toBeNull();
     expect(authMocks.signInWithPassword).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns to sign-in after registration requires email confirmation', async () => {
+    authMocks.signUp.mockResolvedValue({ data: { user: authUser, session: null }, error: null });
+    render(<App />);
+    await screen.findByLabelText(t('id', 'auth.email'));
+    const authCard = document.querySelector('.auth-card');
+    const tabs = within(authCard.querySelector('.auth-tabs'));
+    fireEvent.click(tabs.getByRole('button', { name: t('id', 'auth.signUp') }));
+    fireEvent.change(screen.getByLabelText(t('id', 'auth.name')), { target: { value: 'A Student' } });
+    fireEvent.change(screen.getByLabelText(t('id', 'auth.email')), { target: { value: 'student@example.com' } });
+    fireEvent.change(screen.getByLabelText(t('id', 'auth.password')), { target: { value: 'long-enough-password' } });
+    fireEvent.click(authCard.querySelector('.auth-form button[type="submit"]'));
+
+    expect(await within(authCard).findByText(t('id', 'auth.confirmationSent'))).toBeTruthy();
+    expect(tabs.getByRole('button', { name: t('id', 'auth.signIn') }).className).toContain('active');
+    expect(window.history.state.__learnybeeRoute.authTab).toBe('signin');
+    expect(profileMocks.loadOrCreateProfile).not.toHaveBeenCalled();
   });
 
   it('switches modes only after confirmation and keeps saved student data intact', async () => {
@@ -174,7 +197,7 @@ describe('LearnyBee authentication shell', () => {
     expect(await screen.findByRole('heading', { name: /Ruang belajarmu/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: t('id', 'aria.profile') }));
-    fireEvent.click(screen.getByRole('button', { name: t('id', 'account.settings') }));
+    fireEvent.click(screen.getByRole('menuitem', { name: t('id', 'account.settings') }));
     const settings = screen.getByRole('dialog', { name: t('id', 'account.settings') });
     fireEvent.click(within(settings).getByRole('button', { name: t('id', 'account.changeMode') }));
     const modeDialog = await screen.findByRole('dialog', { name: t('id', 'mode.confirmTitle') });
@@ -188,6 +211,96 @@ describe('LearnyBee authentication shell', () => {
     expect(savedProfile.transactions).toEqual([transaction]);
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: t('id', 'nav.bookkeeping') }));
     expect(await screen.findByText('Coffee sales')).toBeTruthy();
+  });
+
+  it('restores internal pages with browser Back and Forward without adding redirect loops', async () => {
+    authMocks.getSession.mockResolvedValue({ data: { session: { user: authUser } }, error: null });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: t('id', 'mode.chooseTitle') })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: t('id', 'mode.continue') }));
+    expect(await screen.findByRole('heading', { name: /Ruang belajarmu/ })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: t('id', 'nav.planner') }));
+    expect(await screen.findByRole('heading', { name: t('id', 'planner.title') })).toBeTruthy();
+    expect(window.history.state.__learnybeeRoute.page).toBe('planner');
+    const lengthAfterNavigation = window.history.length;
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(await screen.findByRole('heading', { name: /Ruang belajarmu/ })).toBeTruthy();
+    expect(window.history.state.__learnybeeRoute.page).toBe('dashboard');
+    expect(window.history.length).toBe(lengthAfterNavigation);
+
+    await act(async () => {
+      window.history.forward();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(await screen.findByRole('heading', { name: t('id', 'planner.title') })).toBeTruthy();
+    expect(window.history.state.__learnybeeRoute.page).toBe('planner');
+  });
+
+  it('moves through navigation with keyboard arrows and closes account dialogs with Escape', async () => {
+    authMocks.getSession.mockResolvedValue({ data: { session: { user: authUser } }, error: null });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: t('id', 'mode.chooseTitle') })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: t('id', 'mode.continue') }));
+    expect(await screen.findByRole('heading', { name: /Ruang belajarmu/ })).toBeTruthy();
+
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    const dashboardLink = within(navigation).getByRole('button', { name: t('id', 'nav.dashboard') });
+    const summaryLink = within(navigation).getByRole('button', { name: t('id', 'nav.summary') });
+    const quizLink = within(navigation).getByRole('button', { name: t('id', 'nav.quiz') });
+    const originalMatchMedia = window.matchMedia;
+    try {
+      window.matchMedia = () => ({ matches: true });
+      dashboardLink.focus();
+      fireEvent.keyDown(dashboardLink, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(summaryLink);
+      fireEvent.keyDown(summaryLink, { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(quizLink);
+    } finally {
+      if (originalMatchMedia) window.matchMedia = originalMatchMedia;
+      else delete window.matchMedia;
+    }
+
+    const accountTrigger = screen.getByRole('button', { name: t('id', 'aria.profile') });
+    fireEvent.click(accountTrigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: t('id', 'account.settings') }));
+    const settings = screen.getByRole('dialog', { name: t('id', 'account.settings') });
+    fireEvent.keyDown(settings, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: t('id', 'account.settings') })).toBeNull();
+    expect(document.activeElement).toBe(accountTrigger);
+  });
+
+  it('moves focus through the language menu and restores it after changing locale', async () => {
+    render(<App />);
+    const trigger = await screen.findByRole('button', { name: t('id', 'aria.language') });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu');
+    const firstLocale = within(menu).getByRole('menuitemradio', { name: 'Bahasa Indonesia' });
+    const englishLocale = within(menu).getByRole('menuitemradio', { name: 'English' });
+    expect(document.activeElement).toBe(firstLocale);
+
+    fireEvent.keyDown(firstLocale, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(englishLocale);
+    fireEvent.click(englishLocale);
+    expect(document.activeElement).toBe(trigger);
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('announces when the device reports it is offline and clears the notice when reconnected', async () => {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+    render(<App />);
+    await screen.findByLabelText(t('id', 'auth.email'));
+    expect(screen.getByText(t('id', 'common.offlineNotice'))).toBeTruthy();
+
+    await act(async () => {
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(screen.queryByText(t('id', 'common.offlineNotice'))).toBeNull();
   });
 
   it('requires mode confirmation when restoring an existing Supabase session', async () => {

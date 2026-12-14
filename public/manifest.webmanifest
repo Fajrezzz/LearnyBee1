@@ -1,0 +1,29 @@
+{
+  "id": "/",
+  "name": "LearnyBee — From learning to doing",
+  "short_name": "LearnyBee",
+  "description": "LearnyBee — ruang belajar dan usaha yang hangat.",
+  "lang": "id-ID",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#fbf8ef",
+  "theme_color": "#fbf8ef",
+  "categories": ["education", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/assets/learnybee-pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/learnybee-pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
