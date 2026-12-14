@@ -714,9 +714,10 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
 .idea-card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 13px; }
 .difficulty-chip { border-radius: 99px; padding: 5px 8px; color: #5a8a6c; background: #edf7ef; font-size: 8px; font-weight: 700; }
 .idea-card-bottom .text-button { font-size: 9px; }
-.coming-idea { max-width: 500px; margin: 10px auto; padding: 32px; text-align: center; }
-.coming-idea h2 { margin: 10px; font: 600 21px 'Playfair Display',Georgia,serif; }
-.coming-idea p { color: #97909e; font-size: 10px; }
+.idea-empty-state { max-width: 500px; margin: 10px auto; padding: 28px; text-align: center; }
+.idea-empty-icon { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 12px; border-radius: 50%; color: #8064a8; background: #f3edf9; }
+.idea-empty-state h2 { margin: 8px 0; font: 600 20px 'Playfair Display',Georgia,serif; }
+.idea-empty-state p { margin: 0 0 16px; color: #898290; font-size: 11px; line-height: 1.6; }
 .idea-detail-layout { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(285px,.65fr); gap: 17px; align-items: start; }
 .idea-recipe-card { padding: 22px; }
 .idea-detail-heading { display: flex; gap: 13px; align-items: center; padding-bottom: 15px; margin-bottom: 16px; border-bottom: 1px solid #f0ecf1; }

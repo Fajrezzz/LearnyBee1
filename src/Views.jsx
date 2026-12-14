@@ -416,20 +416,111 @@ export function HppView({ locale, tFn, preset }) {
 }
 
 const localBusinessName = (name, locale) => localizeData(name, locale);
+const IDEA_COPY = {
+  id: {
+    plan: 'Rencana usaha awal', costs: 'Contoh biaya langsung', steps: 'Cara menjalankan', starting: 'Langkah memulai', tips: 'Tips praktis',
+    noIdeasTitle: 'Tidak ada ide pada rentang modal ini', noIdeasMessage: 'Ubah rentang modal atau pilih Semua untuk melihat contoh ide yang tersedia.',
+  },
+  en: {
+    plan: 'Starter business outline', costs: 'Example direct costs', steps: 'How it works', starting: 'First steps', tips: 'Practical tips',
+    noIdeasTitle: 'No ideas in this capital range', noIdeasMessage: 'Change the capital range or choose All to see the available examples.',
+  },
+  ja: {
+    plan: '事業の始め方', costs: '直接費用の例', steps: '進め方', starting: '最初のステップ', tips: '実践のヒント',
+    noIdeasTitle: 'この資本金の範囲にアイデアはありません', noIdeasMessage: '範囲を変更するか、「すべて」を選んで利用可能な例を表示してください。',
+  },
+  ar: {
+    plan: 'خطة أولية للمشروع', costs: 'أمثلة على التكاليف المباشرة', steps: 'طريقة العمل', starting: 'الخطوات الأولى', tips: 'نصائح عملية',
+    noIdeasTitle: 'لا توجد أفكار ضمن هذا النطاق المالي', noIdeasMessage: 'غيّر النطاق أو اختر «الكل» لعرض الأمثلة المتاحة.',
+  },
+  ms: {
+    plan: 'Rangka awal perniagaan', costs: 'Contoh kos langsung', steps: 'Cara menjalankan', starting: 'Langkah pertama', tips: 'Tip praktikal',
+    noIdeasTitle: 'Tiada idea dalam julat modal ini', noIdeasMessage: 'Ubah julat modal atau pilih Semua untuk melihat contoh yang tersedia.',
+  },
+  ko: {
+    plan: '사업 시작 개요', costs: '직접 비용 예시', steps: '진행 방법', starting: '첫 단계', tips: '실용적인 팁',
+    noIdeasTitle: '이 자본 범위에 해당하는 아이디어가 없습니다', noIdeasMessage: '자본 범위를 바꾸거나 전체를 선택해 이용 가능한 예시를 확인하세요.',
+  },
+};
 
 export function IdeasView({ user, updateUser, locale, tFn, onUseHpp, onRecord }) {
-  const [step, setStep] = useState(0); const [category, setCategory] = useState(user.lastBusinessType || ''); const [subcategory, setSubcategory] = useState(''); const [selectedIdea, setSelectedIdea] = useState(null); const [capitalFilter, setCapitalFilter] = useState('all');
-  const goBack = () => { if (step === 3) { setStep(2); setSelectedIdea(null); } else if (step === 2) { setStep(1); setSubcategory(''); } else if (step === 1) { setStep(0); setCategory(''); } };
-  const chooseCategory = async (item) => { if (!await updateUser({ lastBusinessType: item.name })) return; setCategory(item.name); setStep(1); };
+  const [step, setStep] = useState(0);
+  const [category, setCategory] = useState(user.lastBusinessType || '');
+  const [subcategory, setSubcategory] = useState('');
+  const [selectedIdea, setSelectedIdea] = useState(null);
+  const [capitalFilter, setCapitalFilter] = useState('all');
+  const copy = IDEA_COPY[locale] || IDEA_COPY.id;
+
+  const goBack = () => {
+    if (step === 3) { setStep(2); setSelectedIdea(null); }
+    else if (step === 2) { setStep(1); setSubcategory(''); }
+    else if (step === 1) { setStep(0); setCategory(''); }
+  };
+  const chooseCategory = async (item) => {
+    if (!await updateUser({ lastBusinessType: item.name })) return;
+    setCategory(item.name);
+    setSubcategory('');
+    setSelectedIdea(null);
+    setCapitalFilter('all');
+    setStep(1);
+  };
   const ideas = businessIdeas.filter((idea) => idea.category === category && idea.sub === subcategory);
-  const filtered = ideas.filter((idea) => capitalFilter === 'all' || capitalFilter === 'low' && idea.capital < 500000 || capitalFilter === 'mid' && idea.capital >= 500000 && idea.capital <= 1000000 || capitalFilter === 'high' && idea.capital > 1000000);
+  const filtered = ideas.filter((idea) => capitalFilter === 'all'
+    || capitalFilter === 'low' && idea.capital < 500000
+    || capitalFilter === 'mid' && idea.capital >= 500000 && idea.capital <= 1000000
+    || capitalFilter === 'high' && idea.capital > 1000000);
   const saved = user.favorites || [];
-  const toggleFavorite = (idea) => updateUser((profile) => { const favorites = Array.isArray(profile.favorites) ? profile.favorites : []; return { favorites: favorites.includes(idea.name) ? favorites.filter((name) => name !== idea.name) : [...favorites, idea.name] }; });
-  const breadcrumbItems = [tFn('nav.ideas'), category && localBusinessName(category, locale), subcategory && localBusinessName(subcategory, locale), selectedIdea && localBusinessName(selectedIdea.name, locale)];
-  if (step === 0) return <div className="page-shell"><PageHeading eyebrow="LEARNYBEE BUSINESS SPACE" title={tFn('business.ideas')} subtitle={locale === 'en' ? 'Browse business paths by the kind of work you enjoy.' : locale === 'ja' ? '興味のある分野からビジネスのアイデアを探します。' : locale === 'ar' ? 'استكشف الأفكار حسب نوع العمل الذي تفضّله.' : locale === 'ko' ? '관심 있는 분야별로 사업 아이디어를 살펴보세요.' : 'Jelajahi peluang usaha berdasarkan jenis yang kamu minati.'} /><div className="idea-category-grid">{businessCategories.map((item) => <button className="idea-category-card card-surface" key={item.name} type="button" onClick={() => chooseCategory(item)}><span>{item.icon}</span><strong>{localBusinessName(item.name, locale)}</strong><small>{item.subs.length} {locale === 'en' ? 'categories' : locale === 'ja' ? 'カテゴリ' : locale === 'ar' ? 'فئات' : locale === 'ko' ? '개 카테고리' : 'subkategori'}</small><ArrowRight size={16} /></button>)}</div><p className="business-data-note"><CircleHelp size={14} />{tFn('business.ideaNote')}</p></div>;
-  if (step === 1) { const chosen = businessCategories.find((item) => item.name === category); return <div className="page-shell"><Breadcrumb items={breadcrumbItems.slice(0, 2)} onBack={goBack} tFn={tFn} /><PageHeading eyebrow="LEARNYBEE BUSINESS SPACE" title={localBusinessName(category, locale)} subtitle={locale === 'en' ? 'Choose a subcategory to explore.' : locale === 'ja' ? 'サブカテゴリを選んでください。' : locale === 'ar' ? 'اختر فئة فرعية للاستكشاف.' : locale === 'ko' ? '살펴볼 하위 카테고리를 선택하세요.' : 'Pilih subkategori untuk dijelajahi.'} /><div className="subcategory-grid">{chosen?.subs.map((sub, index) => <button type="button" className="subcategory-card card-surface" key={sub} onClick={() => { setSubcategory(sub); setStep(2); }}><span className={`subcat-symbol tone-${index % 5}`}>{chosen.icon}</span><strong>{localBusinessName(sub, locale)}</strong><ChevronRight size={16} /></button>)}</div></div>; }
-  if (step === 2) return <div className="page-shell"><Breadcrumb items={breadcrumbItems.slice(0, 3)} onBack={goBack} tFn={tFn} /><PageHeading eyebrow="LEARNYBEE BUSINESS SPACE" title={localBusinessName(subcategory, locale)} subtitle={locale === 'en' ? 'Example ideas with estimated capital and difficulty.' : locale === 'ja' ? '必要資金と難易度の目安を示すアイデア例です。' : locale === 'ar' ? 'أفكار توضيحية مع رأس مال وصعوبة تقديريين.' : locale === 'ko' ? '예상 자본과 난이도가 표시된 예시 아이디어입니다.' : 'Ide ilustrasi dengan perkiraan modal dan tingkat kesulitan.'} /><div className="capital-filter"><span>{tFn('business.ideaFilter')}</span>{[['all', tFn('business.filterAll')], ['low', tFn('business.filterLow')], ['mid', tFn('business.filterMid')], ['high', tFn('business.filterHigh')]].map(([key, label]) => <button type="button" className={capitalFilter === key ? 'active' : ''} key={key} onClick={() => setCapitalFilter(key)}>{label}</button>)}</div>{filtered.length ? <div className="business-idea-grid">{filtered.map((idea) => <article className="business-idea-card card-surface" key={idea.name}><div className="idea-card-top"><span className="idea-emoji">{idea.icon}</span><button className={`favorite-button ${saved.includes(idea.name) ? 'saved' : ''}`} type="button" aria-label={tFn('business.saveIdea')} onClick={() => toggleFavorite(idea)}><Heart size={17} fill={saved.includes(idea.name) ? 'currentColor' : 'none'} /></button></div><h2>{localBusinessName(idea.name, locale)}</h2><p>{localBusinessName(idea.desc, locale) === idea.desc ? idea.desc : idea.desc}</p><div className="idea-facts"><span><small>{tFn('business.capital')}</small><strong>{formatMoney(idea.capital, locale)}</strong></span><span><small>{tFn('business.marginRange')}</small><strong>{idea.margin}</strong></span></div><div className="idea-card-bottom"><span className="difficulty-chip">{idea.difficulty === 'Pemula' ? tFn('business.beginner') : idea.difficulty === 'Menengah' ? tFn('business.intermediate') : tFn('business.advanced')}</span><button type="button" className="text-button" onClick={() => { setSelectedIdea(idea); setStep(3); }}>{tFn('business.details')}<ArrowRight size={14} /></button></div></article>)}</div> : <div className="coming-idea card-surface"><span className="idea-emoji">🌼</span><h2>{tFn('tryout.coming')}</h2><p>{locale === 'en' ? 'More ideas in this category are being prepared.' : locale === 'ja' ? 'このカテゴリのアイデアを準備中です。' : locale === 'ar' ? 'يجري إعداد أفكار إضافية لهذه الفئة.' : locale === 'ko' ? '이 카테고리의 아이디어를 준비하고 있어요.' : 'Ide lainnya dalam kategori ini sedang disiapkan.'}</p></div>}<p className="business-data-note"><CircleHelp size={14} />{tFn('business.ideaNote')}</p></div>;
-  if (step === 3 && selectedIdea) { const idea = selectedIdea; const detailed = Boolean(idea.recipe); return <div className="page-shell"><Breadcrumb items={breadcrumbItems} onBack={goBack} tFn={tFn} /><PageHeading eyebrow="LEARNYBEE BUSINESS SPACE" title={localBusinessName(idea.name, locale)} subtitle={idea.desc} actions={<button className={`button ${saved.includes(idea.name) ? 'button-primary' : 'button-ghost'} button-small`} type="button" onClick={() => toggleFavorite(idea)}><Heart size={15} fill={saved.includes(idea.name) ? 'currentColor' : 'none'} />{saved.includes(idea.name) ? tFn('business.saved') : tFn('business.saveIdea')}</button>} /><div className="idea-detail-layout"><div className="idea-detail-main"><section className="idea-recipe-card card-surface"><div className="idea-detail-heading"><span className="idea-emoji big">{idea.icon}</span><div><span className="mini-eyebrow">{localBusinessName(category, locale)} · {localBusinessName(subcategory, locale)}</span><h2>{detailed ? (locale === 'en' ? 'Recipe / product outline' : locale === 'ja' ? 'レシピ・商品概要' : locale === 'ar' ? 'الوصفة / وصف المنتج' : locale === 'ko' ? '레시피·제품 개요' : 'Bahan dan cara membuat') : tFn('learn.notReady')}</h2></div></div>{detailed ? <><h3>{locale === 'en' ? 'Example materials' : locale === 'ja' ? '材料例' : locale === 'ar' ? 'المكونات النموذجية' : locale === 'ko' ? '예시 재료' : 'Bahan contoh'}</h3><ul className="ingredient-list">{idea.ingredients.map((item) => <li key={item.name}><span>{item.name}</span><strong>{formatMoney(item.cost, locale)}</strong></li>)}</ul><h3>{locale === 'en' ? 'How to prepare' : locale === 'ja' ? '作り方' : locale === 'ar' ? 'طريقة التحضير' : locale === 'ko' ? '만드는 방법' : 'Cara membuat'}</h3><ol className="recipe-steps">{idea.recipe.map((stepText) => <li key={stepText}>{stepText}</li>)}</ol><h3>{locale === 'en' ? 'First steps' : locale === 'ja' ? '始め方' : locale === 'ar' ? 'خطوات البدء' : locale === 'ko' ? '시작 단계' : 'Langkah memulai'}</h3><ul className="lesson-recap">{idea.starting.map((item) => <li key={item}>{item}</li>)}</ul><h3>{locale === 'en' ? 'Selling tips' : locale === 'ja' ? '販売のヒント' : locale === 'ar' ? 'نصائح البيع' : locale === 'ko' ? '판매 팁' : 'Tips berjualan'}</h3><ul className="lesson-recap">{idea.tips.map((item) => <li key={item}>{item}</li>)}</ul></> : <p>{tFn('learn.notReady')} — {localBusinessName(idea.name, locale)}.</p>}</section></div><aside className="idea-detail-aside"><div className="idea-budget-card"><span className="mini-eyebrow">{tFn('common.example')}</span><h3>{tFn('business.capital')}</h3><strong>{formatMoney(idea.capital, locale)}</strong><div className="idea-budget-meta"><span>{tFn('business.marginRange')}<b>{idea.margin}</b></span><span>{tFn('business.difficulty')}<b>{idea.difficulty === 'Pemula' ? tFn('business.beginner') : tFn('business.intermediate')}</b></span></div><button className="button button-white button-wide" type="button" onClick={() => onUseHpp({ items: idea.ingredients || [], labor: 50000, other: 25000, quantity: 20, margin: 30 })}><Calculator size={16} />{tFn('business.calculate')}</button><button className="button button-translucent button-wide" type="button" onClick={() => onRecord({ name: `${locale === 'en' ? 'Sample startup capital' : locale === 'ja' ? '開業資金の例' : locale === 'ar' ? 'رأس مال بدء توضيحي' : locale === 'ko' ? '예시 초기 자본' : 'Modal awal contoh'} · ${idea.name}`, amount: idea.capital })}><FileText size={16} />{tFn('business.record')}</button></div><div className="idea-disclaimer"><ShieldCheck size={16} />{tFn('business.ideaNote')}</div></aside></div></div>; }
+  const toggleFavorite = (idea) => updateUser((profile) => {
+    const favorites = Array.isArray(profile.favorites) ? profile.favorites : [];
+    return { favorites: favorites.includes(idea.name) ? favorites.filter((name) => name !== idea.name) : [...favorites, idea.name] };
+  });
+  const breadcrumbItems = [
+    tFn('nav.ideas'), category && localBusinessName(category, locale),
+    subcategory && localBusinessName(subcategory, locale), selectedIdea && localBusinessName(selectedIdea.name, locale),
+  ];
+
+  if (step === 0) return <div className="page-shell">
+    <PageHeading eyebrow="LEARNYBEE BUSINESS SPACE" title={tFn('business.ideas')} subtitle={locale === 'en' ? 'Browse business paths by the kind of work you enjoy.' : locale === 'ja' ? '興味のある分野からビジネスのアイデアを探します。' : locale === 'ar' ? 'استكشف الأفكار حسب نوع العمل الذي تفضّله.' : locale === 'ko' ? '관심 있는 분야별로 사업 아이디어를 살펴보세요.' : 'Jelajahi peluang usaha berdasarkan jenis yang kamu minati.'} />
+    <div className="idea-category-grid">{businessCategories.map((item) => <button className="idea-category-card card-surface" key={item.name} type="button" onClick={() => chooseCategory(item)}><span>{item.icon}</span><strong>{localBusinessName(item.name, locale)}</strong><small>{item.subs.length} {locale === 'en' ? 'categories' : locale === 'ja' ? 'カテゴリ' : locale === 'ar' ? 'فئات' : locale === 'ko' ? '개 카테고리' : 'subkategori'}</small><ArrowRight size={16} /></button>)}</div>
+    <p className="business-data-note"><CircleHelp size={14} />{tFn('business.ideaNote')}</p>
+  </div>;
+
+  if (step === 1) {
+    const chosen = businessCategories.find((item) => item.name === category);
+    return <div className="page-shell">
+      <Breadcrumb items={breadcrumbItems.slice(0, 2)} onBack={goBack} tFn={tFn} />
+      <PageHeading eyebrow="LEARNYBEE BUSINESS SPACE" title={localBusinessName(category, locale)} subtitle={locale === 'en' ? 'Choose a subcategory to explore.' : locale === 'ja' ? 'サブカテゴリを選んでください。' : locale === 'ar' ? 'اختر فئة فرعية للاستكشاف.' : locale === 'ko' ? '살펴볼 하위 카테고리를 선택하세요.' : 'Pilih subkategori untuk dijelajahi.'} />
+      <div className="subcategory-grid">{chosen?.subs.map((sub, index) => <button type="button" className="subcategory-card card-surface" key={sub} onClick={() => { setSubcategory(sub); setCapitalFilter('all'); setStep(2); }}><span className={`subcat-symbol tone-${index % 5}`}>{chosen.icon}</span><strong>{localBusinessName(sub, locale)}</strong><ChevronRight size={16} /></button>)}</div>
+    </div>;
+  }
+
+  if (step === 2) return <div className="page-shell">
+    <Breadcrumb items={breadcrumbItems.slice(0, 3)} onBack={goBack} tFn={tFn} />
+    <PageHeading eyebrow="LEARNYBEE BUSINESS SPACE" title={localBusinessName(subcategory, locale)} subtitle={locale === 'en' ? 'Practical example ideas with estimated capital and difficulty.' : locale === 'ja' ? '必要資金と難易度の目安を示す実践的なアイデア例です。' : locale === 'ar' ? 'أفكار عملية توضيحية مع رأس مال وصعوبة تقديريين.' : locale === 'ko' ? '예상 자본과 난이도가 표시된 실용적인 아이디어 예시입니다.' : 'Contoh ide praktis dengan perkiraan modal dan tingkat kesulitan.'} />
+    <div className="capital-filter"><span>{tFn('business.ideaFilter')}</span>{[['all', tFn('business.filterAll')], ['low', tFn('business.filterLow')], ['mid', tFn('business.filterMid')], ['high', tFn('business.filterHigh')]].map(([key, label]) => <button type="button" className={capitalFilter === key ? 'active' : ''} key={key} onClick={() => setCapitalFilter(key)}>{label}</button>)}</div>
+    {filtered.length ? <div className="business-idea-grid">{filtered.map((idea) => <article className="business-idea-card card-surface" key={idea.name}>
+      <div className="idea-card-top"><span className="idea-emoji">{idea.icon}</span><button className={`favorite-button ${saved.includes(idea.name) ? 'saved' : ''}`} type="button" aria-label={tFn('business.saveIdea')} onClick={() => toggleFavorite(idea)}><Heart size={17} fill={saved.includes(idea.name) ? 'currentColor' : 'none'} /></button></div>
+      <h2>{localBusinessName(idea.name, locale)}</h2><p>{idea.desc}</p>
+      <div className="idea-facts"><span><small>{tFn('business.capital')}</small><strong>{formatMoney(idea.capital, locale)}</strong></span><span><small>{tFn('business.marginRange')}</small><strong>{idea.margin}</strong></span></div>
+      <div className="idea-card-bottom"><span className="difficulty-chip">{idea.difficulty === 'Pemula' ? tFn('business.beginner') : idea.difficulty === 'Menengah' ? tFn('business.intermediate') : tFn('business.advanced')}</span><button type="button" className="text-button" onClick={() => { setSelectedIdea(idea); setStep(3); }}>{tFn('business.details')}<ArrowRight size={14} /></button></div>
+    </article>)}</div> : <div className="idea-empty-state card-surface"><span className="idea-empty-icon"><CircleHelp size={22} /></span><h2>{copy.noIdeasTitle}</h2><p>{copy.noIdeasMessage}</p><button type="button" className="button button-ghost button-small" onClick={() => setCapitalFilter('all')}>{tFn('business.filterAll')}</button></div>}
+    <p className="business-data-note"><CircleHelp size={14} />{tFn('business.ideaNote')}</p>
+  </div>;
+
+  if (step === 3 && selectedIdea) {
+    const idea = selectedIdea;
+    return <div className="page-shell">
+      <Breadcrumb items={breadcrumbItems} onBack={goBack} tFn={tFn} />
+      <PageHeading eyebrow="LEARNYBEE BUSINESS SPACE" title={localBusinessName(idea.name, locale)} subtitle={idea.desc} actions={<button className={`button ${saved.includes(idea.name) ? 'button-primary' : 'button-ghost'} button-small`} type="button" onClick={() => toggleFavorite(idea)}><Heart size={15} fill={saved.includes(idea.name) ? 'currentColor' : 'none'} />{saved.includes(idea.name) ? tFn('business.saved') : tFn('business.saveIdea')}</button>} />
+      <div className="idea-detail-layout"><div className="idea-detail-main"><section className="idea-recipe-card card-surface">
+        <div className="idea-detail-heading"><span className="idea-emoji big">{idea.icon}</span><div><span className="mini-eyebrow">{localBusinessName(category, locale)} · {localBusinessName(subcategory, locale)}</span><h2>{copy.plan}</h2></div></div>
+        <h3>{copy.costs}</h3><ul className="ingredient-list">{idea.costItems.map((item) => <li key={item.name}><span>{item.name}</span><strong>{formatMoney(item.cost, locale)}</strong></li>)}</ul>
+        <h3>{copy.steps}</h3><ol className="recipe-steps">{idea.steps.map((stepText) => <li key={stepText}>{stepText}</li>)}</ol>
+        <h3>{copy.starting}</h3><ul className="lesson-recap">{idea.starting.map((item) => <li key={item}>{item}</li>)}</ul>
+        <h3>{copy.tips}</h3><ul className="lesson-recap">{idea.tips.map((item) => <li key={item}>{item}</li>)}</ul>
+      </section></div><aside className="idea-detail-aside"><div className="idea-budget-card"><span className="mini-eyebrow">{tFn('common.example')}</span><h3>{tFn('business.capital')}</h3><strong>{formatMoney(idea.capital, locale)}</strong><div className="idea-budget-meta"><span>{tFn('business.marginRange')}<b>{idea.margin}</b></span><span>{tFn('business.difficulty')}<b>{idea.difficulty === 'Pemula' ? tFn('business.beginner') : idea.difficulty === 'Menantang' ? tFn('business.advanced') : tFn('business.intermediate')}</b></span></div><button className="button button-white button-wide" type="button" onClick={() => onUseHpp({ items: idea.costItems, labor: 50000, other: 25000, quantity: idea.costQuantity || 20, margin: 30 })}><Calculator size={16} />{tFn('business.calculate')}</button><button className="button button-translucent button-wide" type="button" onClick={() => onRecord({ name: `${locale === 'en' ? 'Sample startup capital' : locale === 'ja' ? '開業資金の例' : locale === 'ar' ? 'رأس مال بدء توضيحي' : locale === 'ko' ? '예시 초기 자본' : 'Modal awal contoh'} · ${idea.name}`, amount: idea.capital })}><FileText size={16} />{tFn('business.record')}</button></div><div className="idea-disclaimer"><ShieldCheck size={16} />{tFn('business.ideaNote')}</div></aside></div>
+    </div>;
+  }
   return null;
 }
 

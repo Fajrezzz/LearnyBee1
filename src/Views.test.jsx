@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { BookkeepingView, PlannerView, UtbkView } from './Views.jsx';
+import { BookkeepingView, IdeasView, PlannerView, UtbkView } from './Views.jsx';
+import { businessCategories, businessIdeas } from './data.js';
 import { defaultProfile } from './lib/profile.js';
 import { t } from './i18n.js';
 
@@ -16,6 +17,47 @@ function ProfileHarness({ initialProfile, children: renderChild }) {
   };
   return renderChild(profile, updateProfile);
 }
+
+describe('UMKM business ideas', () => {
+  it('provides a complete practical example for every business subcategory', () => {
+    const uncovered = businessCategories.flatMap((category) => category.subs
+      .filter((subcategory) => !businessIdeas.some((idea) => idea.category === category.name && idea.sub === subcategory))
+      .map((subcategory) => `${category.name} / ${subcategory}`));
+
+    const subcategoryCount = businessCategories.reduce((total, category) => total + category.subs.length, 0);
+    expect(uncovered).toEqual([]);
+    expect(businessIdeas).toHaveLength(subcategoryCount);
+    expect(new Set(businessIdeas.map((idea) => idea.name)).size).toBe(businessIdeas.length);
+    for (const idea of businessIdeas) {
+      expect(idea.costQuantity).toBeGreaterThan(0);
+      expect(idea.costItems.length).toBeGreaterThan(0);
+      expect(idea.steps.length).toBeGreaterThan(0);
+      expect(idea.starting.length).toBeGreaterThan(0);
+      expect(idea.tips.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('shows useful idea details and a filter-specific empty state, not a coming-soon placeholder', async () => {
+    const initialProfile = { ...defaultProfile(), mode: 'umkm', lastBusinessType: '' };
+    render(<ProfileHarness initialProfile={initialProfile}>{(user, updateUser) => <IdeasView user={user} updateUser={updateUser} locale="id" tFn={tFn} onUseHpp={vi.fn()} onRecord={vi.fn()} />}</ProfileHarness>);
+
+    fireEvent.click(screen.getByRole('button', { name: /Jasa/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Les & Pelatihan/ }));
+    expect(await screen.findByText('Les Privat Materi Dasar')).toBeTruthy();
+    expect(screen.queryByText('Segera hadir')).toBeNull();
+
+    fireEvent.click(within(document.querySelector('.capital-filter')).getByRole('button', { name: tFn('business.filterHigh') }));
+    expect(await screen.findByText('Tidak ada ide pada rentang modal ini')).toBeTruthy();
+    expect(screen.queryByText('Segera hadir')).toBeNull();
+    fireEvent.click(within(document.querySelector('.idea-empty-state')).getByRole('button', { name: tFn('business.filterAll') }));
+    expect(await screen.findByText('Les Privat Materi Dasar')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: tFn('business.details') }));
+    expect(await screen.findByText('Rencana usaha awal')).toBeTruthy();
+    expect(screen.getByText('Cara menjalankan')).toBeTruthy();
+    expect(screen.queryByText(/segera hadir/i)).toBeNull();
+  });
+});
 
 describe('learner and UMKM views', () => {
   it('keeps UTBK analysis empty until there are three saved practice results', () => {
