@@ -867,6 +867,8 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
 .contact-detail { display: grid; gap: 4px; margin-top: 16px; }
 .contact-detail span { color: #a29aa8; font-size: 9px; }
 .contact-detail strong { color: #665a74; font-size: 11px; }
+.contact-detail strong a { color: inherit; text-decoration: none; }
+.contact-detail strong a:hover, .contact-detail strong a:focus-visible { text-decoration: underline; }
 .social-links { display: flex; gap: 8px; margin-top: 18px; }
 .social-links a { text-decoration: none; border-radius: 9px; padding: 8px 10px; color: #72559c; background: #f2ecf8; font-size: 9px; font-weight: 700; }
 .contact-form { display: grid; gap: 13px; }

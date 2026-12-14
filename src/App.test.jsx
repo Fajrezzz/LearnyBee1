@@ -139,4 +139,14 @@ describe('LearnyBee authentication shell', () => {
     expect(await screen.findByText(t('id', 'auth.recoverySuccess'), { selector: '.toast-message' })).toBeTruthy();
     expect(authMocks.updateUser).toHaveBeenCalledWith({ password: 'a-new-secure-password' });
   });
+
+  it('shows the supplied contact email as a mailto link and the example address', async () => {
+    render(<App />);
+    await screen.findByLabelText(t('id', 'auth.email'));
+    fireEvent.click(screen.getByRole('button', { name: t('id', 'footer.contact') }));
+
+    const emailLink = await screen.findByRole('link', { name: 'LearnyBee03@gmail.com' });
+    expect(emailLink.getAttribute('href')).toBe('mailto:LearnyBee03@gmail.com');
+    expect(screen.getByText('Rawamangun, Jakarta Timur, DKI Jakarta, Indonesia')).toBeTruthy();
+  });
 });

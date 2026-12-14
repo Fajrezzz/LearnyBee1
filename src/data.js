@@ -138,7 +138,7 @@ export const faqs = [
   ['Bagaimana Ringkas Materi bekerja?', 'Pilih sumber dan kirim teks untuk membuat ringkasan contoh. Pemrosesan AI belum tersambung di demo ini.'],
   ['Apakah LearnyBee gratis?', 'Ini prototipe akademik. Tidak ada transaksi atau pembelian sungguhan dalam demo.'],
   ['Apakah data saya aman?', 'Profil dan progres tersimpan di database Supabase proyek ini. Kebijakan keamanan tingkat baris (RLS) membatasi setiap akun pada profilnya sendiri. Hindari informasi sensitif; menghapus data browser tidak menghapus data cloud.'],
-  ['Bagaimana cara menghubungi kami?', 'Gunakan borang Kontak. Butiran e-mel dan media sosial pada halaman itu ialah contoh.'],
+  ['Bagaimana cara menghubungi kami?', 'Gunakan pautan e-mel pada halaman Kontak. Formulir dan tautan media sosial masih contoh dan belum mengirim pesan.'],
   ['Apa batasan fitur AI?', 'AI belum disambungkan. Jawapan contoh boleh kurang tepat; gunakan sebagai bantuan belajar, bukan untuk meniru.'],
 ];
 
