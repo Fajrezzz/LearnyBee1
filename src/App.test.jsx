@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { t } from './i18n.js';
 
 const authMocks = vi.hoisted(() => ({
@@ -69,6 +69,8 @@ beforeEach(() => {
   authMocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
   authMocks.onAuthStateChange.mockImplementation(() => ({ data: { subscription: { unsubscribe: vi.fn() } } }));
   authMocks.signInWithPassword.mockResolvedValue({ data: { user: authUser }, error: null });
+  authMocks.resetPasswordForEmail.mockResolvedValue({ error: null });
+  authMocks.updateUser.mockResolvedValue({ error: null });
   profileMocks.loadOrCreateProfile.mockResolvedValue(profile);
   profileMocks.persistProfilePatch.mockResolvedValue(true);
 });
@@ -108,5 +110,33 @@ describe('LearnyBee authentication shell', () => {
     expect(await screen.findByText(/LearnyBee menggunakan Supabase/)).toBeTruthy();
     expect(screen.getByText(/tidak menghapus data cloud/i)).toBeTruthy();
     expect(screen.queryByText(/tidak dikirim ke server/i)).toBeNull();
+  });
+
+  it('requests a password-reset email using the normalized address', async () => {
+    render(<App />);
+    const email = await screen.findByLabelText(t('id', 'auth.email'));
+    fireEvent.change(email, { target: { value: 'STUDENT@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: t('id', 'auth.resetPassword') }));
+
+    expect(authMocks.resetPasswordForEmail).toHaveBeenCalledWith('student@example.com', { redirectTo: window.location.origin });
+    expect(await screen.findByText(t('id', 'auth.resetSent'), { selector: '.toast-message' })).toBeTruthy();
+  });
+
+  it('allows a new password after Supabase reports a recovery callback', async () => {
+    let emitAuthEvent;
+    authMocks.onAuthStateChange.mockImplementation((callback) => {
+      emitAuthEvent = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    render(<App />);
+    await screen.findByLabelText(t('id', 'auth.email'));
+    act(() => emitAuthEvent('PASSWORD_RECOVERY', null));
+
+    fireEvent.change(await screen.findByLabelText(t('id', 'auth.newPassword')), { target: { value: 'a-new-secure-password' } });
+    fireEvent.change(screen.getByLabelText(t('id', 'auth.confirmPassword')), { target: { value: 'a-new-secure-password' } });
+    fireEvent.click(screen.getByRole('button', { name: t('id', 'auth.updatePassword') }));
+
+    expect(await screen.findByText(t('id', 'auth.recoverySuccess'), { selector: '.toast-message' })).toBeTruthy();
+    expect(authMocks.updateUser).toHaveBeenCalledWith({ password: 'a-new-secure-password' });
   });
 });
