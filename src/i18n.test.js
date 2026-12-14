@@ -14,6 +14,7 @@ describe('localized account and progress copy', () => {
       'utbk.needSubtests',
       'utbk.radarExplanation',
       'utbk.noMeasuredSubtests',
+      'aria.menu',
     ];
 
     for (const { code } of LOCALES) {
