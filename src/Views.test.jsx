@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { AcademyView, BookkeepingView, IdeasView, PlannerView, UtbkView } from './Views.jsx';
+import { AcademyView, BookkeepingView, IdeasView, PlannerView, SummaryView, UtbkView } from './Views.jsx';
 import { businessCategories, businessIdeas } from './data.js';
 import { defaultProfile } from './lib/profile.js';
 import { t } from './i18n.js';
@@ -22,6 +22,54 @@ function AcademyHarness({ user, updateUser }) {
   const [selection, setSelection] = useState(null);
   return <AcademyView user={user} updateUser={updateUser} locale="id" tFn={tFn} selection={selection} setSelection={setSelection} navigate={vi.fn()} />;
 }
+
+describe('local study summary', () => {
+  it('starts empty, validates input, and creates notes from pasted material', async () => {
+    const onComplete = vi.fn(async () => true);
+    render(<SummaryView locale="id" tFn={tFn} onComplete={onComplete} />);
+
+    expect(screen.getByRole('heading', { name: tFn('summary.emptyTitle') })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: tFn('summary.button') }));
+    expect((await screen.findByRole('alert')).textContent).toBe(tFn('summary.noContent'));
+    expect(screen.queryByText(tFn('common.example'))).toBeNull();
+
+    const material = 'Fotosintesis mengubah energi cahaya menjadi energi kimia. Klorofil membantu tumbuhan menangkap cahaya matahari. Proses ini menghasilkan glukosa yang digunakan tumbuhan untuk tumbuh.';
+    fireEvent.change(screen.getByPlaceholderText(tFn('summary.placeholder')), { target: { value: material } });
+    fireEvent.click(screen.getByRole('button', { name: tFn('summary.button') }));
+
+    expect(await screen.findByText('Catatanmu')).toBeTruthy();
+    expect(screen.getByText('Fotosintesis mengubah energi cahaya menjadi energi kimia.')).toBeTruthy();
+    expect(screen.getAllByText(tFn('summary.localOnly'))).toHaveLength(2);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses a pasted YouTube transcript instead of claiming to fetch video captions', async () => {
+    render(<SummaryView locale="id" tFn={tFn} onComplete={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: tFn('summary.youtube') }));
+    fireEvent.change(screen.getByLabelText(tFn('summary.url')), { target: { value: 'https://youtube.com/watch?v=example' } });
+    fireEvent.click(screen.getByRole('button', { name: tFn('summary.button') }));
+    expect((await screen.findByRole('alert')).textContent).toBe(tFn('summary.noTranscript'));
+
+    const transcript = 'Kebiasaan belajar yang konsisten membantu siswa mengingat materi. Jeda singkat memberi otak waktu untuk memproses informasi. Latihan mengingat kembali dapat memperkuat pemahaman.';
+    fireEvent.change(screen.getByLabelText(tFn('summary.transcript')), { target: { value: transcript } });
+    fireEvent.click(screen.getByRole('button', { name: tFn('summary.button') }));
+    expect(await screen.findByText('https://youtube.com/watch?v=example')).toBeTruthy();
+    expect(screen.getByText('Kebiasaan belajar yang konsisten membantu siswa mengingat materi.')).toBeTruthy();
+  });
+
+  it('reads a TXT upload before allowing it to be summarized', async () => {
+    const material = 'A TXT study file can be summarized privately. Its content stays in the browser and is not uploaded.';
+    const file = new File([material], 'lesson.txt', { type: 'text/plain' });
+    Object.defineProperty(file, 'text', { value: async () => material });
+    render(<SummaryView locale="id" tFn={tFn} onComplete={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: tFn('summary.file') }));
+    fireEvent.change(screen.getByLabelText(tFn('summary.upload')), { target: { files: [file] } });
+
+    expect(await screen.findByText('lesson.txt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: tFn('summary.button') }));
+    expect(await screen.findByText('A TXT study file can be summarized privately.')).toBeTruthy();
+  });
+});
 
 describe('UMKM business ideas', () => {
   it('provides a complete practical example for every business subcategory', () => {

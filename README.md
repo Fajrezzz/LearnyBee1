@@ -4,6 +4,8 @@ LearnyBee is a responsive learning and small-business workspace prototype, with 
 
 ## Run locally
 
+Requires Node.js 20 or newer.
+
 ```bash
 npm install
 cp .env.example .env.local
@@ -22,6 +24,7 @@ If Supabase environment values are absent, sign-in and registration stay unavail
 - Only the public browser key belongs in `VITE_SUPABASE_ANON_KEY`. Never put a service-role key in the frontend or commit `.env.local`.
 - When an authenticated email matches an older LearnyBee local profile, available legacy progress is imported only into empty/default cloud fields; existing cloud values take precedence. The old local profile is removed after profile loading succeeds.
 - The browser keeps an authentication session and language preference. Clearing browser data signs the current browser out but does not delete the cloud profile; use **Settings → Delete account** for that request.
+- Study Summary runs a deterministic extractive summarizer in the browser for pasted text, TXT files, and text-selectable PDFs. Source text is not uploaded or saved to the profile; notes can be downloaded as a TXT file. YouTube captions must be pasted manually, and scanned PDFs need OCR (not included).
 
 ## Browser install and offline behavior
 
@@ -31,7 +34,7 @@ If Supabase environment values are absent, sign-in and registration stay unavail
 
 ## Prototype notes
 
-- Tutor Bee replies, material summaries, page-translation previews, contact submission, sample transactions/business costs, and mock-test questions are illustrative/local examples; they are not connected to an AI provider or message-delivery service.
+- Tutor Bee replies, page-translation previews, contact submission, sample transactions/business costs, and mock-test questions are illustrative/local examples; they are not connected to an AI provider or message-delivery service. Study Summary is a local extractive tool rather than an AI-generated summary.
 - UTBK charts use recorded practice results only. Insufficient results or unmeasured subtests are shown without fabricated scores.
 - Example company/contact details and the Business Academy case study are academic illustrations, not verified company results.
 
@@ -42,8 +45,9 @@ If Supabase environment values are absent, sign-in and registration stay unavail
 3. Open **Perkembangan UTBK**, record a target, then submit a sample tryout to show saved results. Explain that these are practice records, not official exam predictions.
 4. Switch to **UMKM** from account settings; add or edit income and expense transactions and show the updated bookkeeping totals.
 5. Use the language picker to demonstrate the six supported interface locales and open **Privasi** to review the cloud-data explanation.
+6. In **Ringkas Materi**, paste notes or upload a TXT/searchable PDF, review the local extractive summary, then download it. For YouTube, paste the transcript; captions are not fetched automatically.
 
-Tutor responses, summaries, contact submission, and some study materials are illustrative prototype features rather than connected AI or messaging services. There is no real payment flow.
+Tutor responses, contact submission, and some study materials remain illustrative prototype features rather than connected AI or messaging services. Study Summary is processed locally and does not upload source text. There is no real payment flow.
 
 ## Checks
 

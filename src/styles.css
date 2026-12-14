@@ -376,6 +376,10 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
 /* Summary, quiz, timer, chat, planner */
 .summary-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); align-items: start; gap: 19px; }
 .summary-input-card { padding: 20px; }
+.summary-source-fields { display: grid; gap: 12px; }
+.summary-source-help { display: block; margin-top: -5px; color: #8e8796; font-size: 10px; line-height: 1.55; }
+.summary-character-count { align-self: flex-end; color: #a39baa; font-size: 9px; }
+.summary-error { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #f2d4cb; border-radius: 10px; color: #9a4937; background: #fff6f3; font-size: 11px; line-height: 1.5; }
 .summary-tabs { display: flex; gap: 5px; padding: 4px; margin-bottom: 18px; border-radius: 13px; background: #f6f3f8; }
 .summary-tabs button { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 6px; border: 0; border-radius: 10px; background: transparent; color: #8d8697; cursor: pointer; font-size: 10px; font-weight: 700; }
 .summary-tabs button.active { color: #6d4c9d; background: #fff; box-shadow: 0 3px 10px rgba(58,43,83,.08); }
@@ -390,9 +394,14 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
 .summary-results { display: grid; gap: 12px; }
 .summary-results .section-heading { align-items: flex-start; }
 .summary-results .section-heading h2 { max-width: 260px; font-size: 19px; }
+.summary-result-heading { display: flex; justify-content: space-between; gap: 10px; }
+.summary-result-heading .button { flex: 0 0 auto; white-space: nowrap; }
 .summary-note { padding: 17px; }
-.note-source { display: flex; align-items: center; gap: 8px; color: #8c8295; font-size: 10px; }
-.note-source .sample-badge { margin-left: auto; }
+.note-source { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #8c8295; font-size: 10px; }
+.note-source > span[title] { min-width: 0; overflow-wrap: anywhere; }
+.summary-local-badge { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; color: #7e6c91; font-size: 9px; }
+.summary-local-badge svg { flex: 0 0 auto; color: #7b9a80; }
+.note-source .sample-badge { margin-inline-start: auto; }
 .note-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: #7f60ad; background: #f2ebfa; }
 .summary-note p { margin: 13px 0 0; color: #746b7f; font-size: 12px; line-height: 1.8; }
 .summary-points { padding: 17px; }
@@ -404,6 +413,7 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
 .practice-callout { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; border: 1px solid #eee8dd; border-radius: 15px; background: #fff9e9; color: #b38c35; }
 .practice-callout strong { display: block; color: #725d38; font-size: 11px; }
 .practice-callout p { margin: 4px 0 0; color: #958768; font-size: 9px; line-height: 1.5; }
+.summary-prompts { display: grid; gap: 6px; padding-inline-start: 17px; margin: 8px 0 0; color: #81765f; font-size: 10px; line-height: 1.55; }
 .empty-summary { min-height: 260px; display: grid; place-items: center; align-content: center; padding: 25px; text-align: center; color: #9790a0; }
 .empty-summary > span, .empty-state > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; color: #8a6bb6; background: #f2edf8; }
 .empty-summary p { max-width: 230px; color: #9e97a6; font-size: 11px; line-height: 1.6; }

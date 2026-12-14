@@ -9,6 +9,7 @@ import {
 import { ACADEMY_TITLES, LEVELS, SUBJECTS, localizeData, localizedSubject } from './i18n.js';
 import { academyChapters, majors, businessCategories, businessIdeas, quizQuestions, sampleTransactions } from './data.js';
 import { countDaysInCurrentWeek, localDateKey } from './lib/dates.js';
+import { MAX_STUDY_TEXT_LENGTH, readStudyFile, summarizeStudyText } from './lib/summary.js';
 
 const formatMoney = (amount, locale = 'id') => new Intl.NumberFormat(locale === 'en' ? 'en-ID' : locale === 'ja' ? 'ja-JP' : locale === 'ar' ? 'ar' : locale === 'ko' ? 'ko-KR' : 'id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(amount || 0));
 const localDate = (locale) => new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : locale === 'ja' ? 'ja-JP' : locale === 'ar' ? 'ar' : locale === 'ko' ? 'ko-KR' : locale === 'ms' ? 'ms-MY' : 'en-US', { dateStyle: 'medium' }).format(new Date());
@@ -105,10 +106,136 @@ export function DashboardView({ user, locale, tFn, navigate }) {
 }
 
 export function SummaryView({ locale, tFn, onComplete }) {
-  const [tab, setTab] = useState('paste'); const [text, setText] = useState(''); const [url, setUrl] = useState(''); const [fileName, setFileName] = useState(''); const [result, setResult] = useState(null); const [busy, setBusy] = useState(false); const [translated, setTranslated] = useState(false);
+  const [tab, setTab] = useState('paste');
+  const [pastedText, setPastedText] = useState('');
+  const [transcript, setTranscript] = useState('');
+  const [url, setUrl] = useState('');
+  const [fileText, setFileText] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [error, setError] = useState('');
   const tabs = [['youtube', Youtube, 'summary.youtube'], ['file', Upload, 'summary.file'], ['paste', FileText, 'summary.paste']];
-  const summarize = () => { setBusy(true); setTimeout(() => { const sentences = text.trim().split(/(?<=[.!?])\s+/).filter(Boolean); const base = sentences.length ? sentences : (locale === 'en' ? ['Linear equations show that two expressions have the same value.', 'Use the same operation on both sides to keep the equation balanced.', 'Solve for the unknown, then substitute your result to check it.'] : ['Persamaan linear menyatakan dua bentuk memiliki nilai yang sama.', 'Lakukan operasi yang sama di kedua sisi agar persamaan tetap seimbang.', 'Tentukan nilai variabel, lalu substitusikan kembali untuk memeriksa jawaban.']); setResult({ summary: base.slice(0, 2).join(' '), points: base.slice(0, 3), source: tab === 'youtube' ? (url || tFn('summary.youtube')) : tab === 'file' ? (fileName || tFn('summary.file')) : tFn('summary.paste') }); setBusy(false); onComplete(locale === 'en' ? 'Sample notes are ready. AI processing is not connected in this demo.' : locale === 'ja' ? 'サンプルノートを作成しました。このデモではAI処理に接続されていません。' : locale === 'ar' ? 'أصبحت الملاحظات النموذجية جاهزة. الذكاء الاصطناعي غير متصل في هذه النسخة.' : locale === 'ko' ? '예시 노트가 준비되었습니다. 이 데모에는 AI 처리가 연결되어 있지 않습니다.' : 'Catatan contoh siap. AI belum tersambung di demo ini.'); }, 650); };
-  return <div className="page-shell"><PageHeading eyebrow="LEARNYBEE STUDY SPACE" title={tFn('summary.title')} subtitle={tFn('summary.subtitle')} icon={FileText} /><div className="summary-layout"><section className="summary-input-card card-surface"><div className="summary-tabs">{tabs.map(([id, Icon, label]) => <button key={id} type="button" className={tab === id ? 'active' : ''} onClick={() => setTab(id)}><Icon size={16} />{tFn(label)}</button>)}</div>{tab === 'youtube' ? <label className="field-label">{tFn('summary.url')}<input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://youtube.com/watch?v=…" /></label> : tab === 'file' ? <div className="file-drop"><Upload size={24} /><strong>{tFn('summary.upload')}</strong><span>PDF / TXT</span><input type="file" accept=".pdf,.txt" onChange={(event) => setFileName(event.target.files?.[0]?.name || '')} /><small>{fileName || (locale === 'en' ? 'PDF extraction is not connected in this demo.' : locale === 'ja' ? 'このデモではPDF抽出に接続されていません。' : locale === 'ar' ? 'استخراج PDF غير متصل في هذه النسخة.' : locale === 'ko' ? '이 데모에는 PDF 추출 기능이 연결되어 있지 않습니다.' : 'Ekstraksi PDF belum tersambung di demo ini.')}</small></div> : <label className="field-label">{tFn('summary.paste')}<textarea rows="9" value={text} onChange={(event) => setText(event.target.value)} placeholder={tFn('summary.placeholder')} /></label>}<div className="summary-input-bottom"><span><ShieldCheck size={14} />{locale === 'en' ? 'Your typed content is not changed.' : locale === 'ja' ? '入力した内容は変更されません。' : locale === 'ar' ? 'لن يتغير النص الذي كتبته.' : locale === 'ko' ? '입력한 내용은 변경되지 않습니다.' : 'Teks yang kamu ketik tidak diubah.'}</span><button className="button button-primary" type="button" disabled={busy} onClick={summarize}>{busy ? <><span className="small-spinner" />{tFn('common.loading')}</> : <>{tFn('summary.button')}<Sparkles size={16} /></>}</button></div></section><section className="summary-results"><div className="section-heading"><div><span className="mini-eyebrow">{tFn('summary.result')}</span><h2>{result ? tFn('summary.sample') : (locale === 'en' ? 'Your notes will appear here' : locale === 'ja' ? 'ここにノートが表示されます' : locale === 'ar' ? 'ستظهر ملاحظاتك هنا' : locale === 'ko' ? '여기에 노트가 표시됩니다' : 'Catatanmu akan muncul di sini')}</h2></div>{result && <TranslationButton translated={translated} onChange={setTranslated} tFn={tFn} />}</div>{result ? <><div className="summary-note card-surface"><div className="note-source"><span className="note-icon"><BookOpen size={16} /></span><span>{result.source}</span><SampleBadge>{tFn('common.example')}</SampleBadge></div><p>{translated ? LONG_SAMPLE[locale]?.lesson || result.summary : result.summary}</p></div><div className="summary-points card-surface"><h3><Sparkles size={17} />{tFn('summary.keyPoints')}</h3><ul>{result.points.map((point, index) => <li key={index}><span>{index + 1}</span>{translated ? LONG_SAMPLE[locale]?.lesson || point : point}</li>)}</ul></div><div className="practice-callout"><div><strong>{tFn('summary.questions')}</strong><p>{locale === 'en' ? 'Try explaining the key idea in your own words.' : locale === 'ja' ? '重要な考えを自分の言葉で説明してみましょう。' : locale === 'ar' ? 'حاول شرح الفكرة الأساسية بكلماتك.' : locale === 'ko' ? '핵심 내용을 자신의 말로 설명해 보세요.' : 'Coba jelaskan kembali inti materi dengan bahasamu sendiri.'}</p></div><CircleHelp size={21} /></div></> : <div className="empty-summary card-surface"><span><BookOpen size={23} /></span><p>{locale === 'en' ? 'Choose a source and start with one small piece of material.' : locale === 'ja' ? '資料を選び、少しずつ始めましょう。' : locale === 'ar' ? 'اختر مصدرًا وابدأ بجزء صغير من المادة.' : locale === 'ko' ? '자료를 선택하고 작은 부분부터 시작하세요.' : 'Pilih sumber dan mulai dari sedikit materi.'}</p></div>}</section></div></div>;
+  const activeText = tab === 'youtube' ? transcript : tab === 'file' ? fileText : pastedText;
+  const errorKeys = {
+    missingFile: 'summary.noFile',
+    fileTooLarge: 'summary.fileTooLarge',
+    textTooLong: 'summary.textTooLong',
+    pdfNoText: 'summary.pdfNoText',
+    tooManyPages: 'summary.tooManyPages',
+    unsupportedFile: 'summary.unsupportedFile',
+    emptyFile: 'summary.emptyFile',
+    fileReadError: 'summary.fileReadError',
+  };
+
+  const handleFileSelect = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setFileName(file.name);
+    setFileText('');
+    setResult(null);
+    setError('');
+    setFileLoading(true);
+    try {
+      setFileText(await readStudyFile(file));
+    } catch (readError) {
+      setError(tFn(errorKeys[readError?.code] || 'summary.fileReadError'));
+    } finally {
+      setFileLoading(false);
+    }
+  };
+
+  const summarize = async () => {
+    setError('');
+    const sourceText = activeText.trim();
+    if (!sourceText) {
+      setError(tFn(tab === 'youtube' ? 'summary.noTranscript' : tab === 'file' ? 'summary.noFile' : 'summary.noContent'));
+      return;
+    }
+    if (sourceText.length > MAX_STUDY_TEXT_LENGTH) {
+      setError(tFn('summary.textTooLong'));
+      return;
+    }
+
+    setBusy(true);
+    const notes = summarizeStudyText(sourceText, locale);
+    if (!notes.points.length) {
+      setError(tFn('summary.noContent'));
+      setBusy(false);
+      return;
+    }
+    const source = tab === 'youtube'
+      ? (url.trim() || tFn('summary.youtube'))
+      : tab === 'file' ? fileName : tFn('summary.paste');
+    setResult({ ...notes, source });
+    try {
+      await onComplete?.();
+    } catch {
+      // The local notes remain useful even if saving the learning activity fails.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const downloadNotes = () => {
+    if (!result || typeof document === 'undefined') return;
+    const pointList = result.points.map((point, index) => `${index + 1}. ${point}`).join('\n');
+    const content = `${tFn('summary.result')}\n${result.source}\n\n${result.summary}\n\n${tFn('summary.keyPoints')}\n${pointList}\n`;
+    const objectUrl = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = `learnybee-notes-${new Date().toISOString().slice(0, 10)}.txt`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  };
+
+  const formattedCount = new Intl.NumberFormat(locale).format(activeText.length);
+  const formattedLimit = new Intl.NumberFormat(locale).format(MAX_STUDY_TEXT_LENGTH);
+
+  return <div className="page-shell">
+    <PageHeading eyebrow="LEARNYBEE STUDY SPACE" title={tFn('summary.title')} subtitle={tFn('summary.subtitle')} icon={FileText} />
+    <div className="summary-layout">
+      <section className="summary-input-card card-surface">
+        <div className="summary-tabs" role="tablist" aria-label={tFn('summary.title')}>
+          {tabs.map(([id, Icon, label]) => <button key={id} id={`summary-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="summary-input-panel" className={tab === id ? 'active' : ''} onClick={() => { setTab(id); setError(''); }}><Icon size={16} />{tFn(label)}</button>)}
+        </div>
+        <div id="summary-input-panel" role="tabpanel" aria-labelledby={`summary-tab-${tab}`}>
+          {tab === 'youtube' ? <div className="summary-source-fields">
+            <label className="field-label">{tFn('summary.url')}<input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://youtube.com/watch?v=…" /></label>
+            <label className="field-label">{tFn('summary.transcript')}<textarea rows="7" value={transcript} onChange={(event) => { setTranscript(event.target.value); setError(''); }} placeholder={tFn('summary.placeholder')} /></label>
+            <small className="summary-source-help">{tFn('summary.youtubeHelp')}</small>
+          </div> : tab === 'file' ? <label className="file-drop">
+            <Upload size={24} />
+            <strong>{fileName || tFn('summary.upload')}</strong>
+            <span>PDF / TXT</span>
+            <input type="file" accept=".pdf,.txt,application/pdf,text/plain" aria-label={tFn('summary.upload')} disabled={fileLoading} onChange={handleFileSelect} />
+            <small>{fileLoading ? tFn('summary.fileLoading') : fileText ? tFn('summary.textLength', { count: formattedCount, max: formattedLimit }) : tFn('summary.fileHelp')}</small>
+          </label> : <label className="field-label">{tFn('summary.paste')}<textarea rows="9" value={pastedText} onChange={(event) => { setPastedText(event.target.value); setError(''); }} placeholder={tFn('summary.placeholder')} /><small className="summary-character-count">{tFn('summary.textLength', { count: formattedCount, max: formattedLimit })}</small></label>}
+        </div>
+        {error && <p className="summary-error" role="alert">{error}</p>}
+        <div className="summary-input-bottom">
+          <span><ShieldCheck size={14} />{tFn('summary.localOnly')}</span>
+          <button className="button button-primary" type="button" disabled={busy || fileLoading} onClick={summarize}>{busy || fileLoading ? <><span className="small-spinner" />{tFn('common.loading')}</> : <>{tFn('summary.button')}<Sparkles size={16} /></>}</button>
+        </div>
+      </section>
+      <section className="summary-results" aria-live="polite">
+        <div className="section-heading summary-result-heading">
+          <div><span className="mini-eyebrow">{tFn('summary.result')}</span><h2>{result ? tFn('summary.sample') : tFn('summary.emptyTitle')}</h2></div>
+          {result && <button className="button button-ghost button-small" type="button" onClick={downloadNotes}><Download size={15} />{tFn('summary.download')}</button>}
+        </div>
+        {result ? <>
+          <div className="summary-note card-surface">
+            <div className="note-source"><span className="note-icon"><BookOpen size={16} /></span><span title={result.source}>{result.source}</span><span className="summary-local-badge"><ShieldCheck size={12} />{tFn('summary.localOnly')}</span></div>
+            <p>{result.summary}</p>
+          </div>
+          <div className="summary-points card-surface"><h3><Sparkles size={17} />{tFn('summary.keyPoints')}</h3><ul>{result.points.map((point, index) => <li key={`${index}-${point}`}><span>{index + 1}</span>{point}</li>)}</ul></div>
+          <div className="practice-callout"><div><strong>{tFn('summary.questions')}</strong><ul className="summary-prompts">{['summary.promptOne', 'summary.promptTwo', 'summary.promptThree'].map((key) => <li key={key}>{tFn(key)}</li>)}</ul></div><CircleHelp size={21} /></div>
+        </> : <div className="empty-summary card-surface"><span><BookOpen size={23} /></span><p>{tFn('summary.emptyDescription')}</p></div>}
+      </section>
+    </div>
+  </div>;
 }
 
 const quizLevelOptions = [
