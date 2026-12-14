@@ -1,0 +1,108 @@
+import React, { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { BookkeepingView, PlannerView, UtbkView } from './Views.jsx';
+import { defaultProfile } from './lib/profile.js';
+import { t } from './i18n.js';
+
+afterEach(cleanup);
+const tFn = (key, values) => t('id', key, values);
+
+function ProfileHarness({ initialProfile, children: renderChild }) {
+  const [profile, setProfile] = useState(initialProfile);
+  const updateProfile = async (patch) => {
+    setProfile((current) => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }));
+    return true;
+  };
+  return renderChild(profile, updateProfile);
+}
+
+describe('learner and UMKM views', () => {
+  it('keeps UTBK analysis empty until there are three saved practice results', () => {
+    render(<UtbkView user={{ ...defaultProfile(), mode: 'student', utbkResults: [{ score: 65, subtest: 'Penalaran Umum' }] }} updateUser={vi.fn()} locale="id" tFn={tFn} navigate={vi.fn()} />);
+
+    expect(screen.getByText(tFn('utbk.notEnough'))).toBeTruthy();
+    expect(screen.queryByRole('img', { name: tFn('utbk.scoreHistoryTitle') })).toBeNull();
+    expect(screen.queryByText('65%')).toBeNull();
+  });
+
+  it('draws UTBK chart points and radar only from recorded practice results', () => {
+    const results = [
+      { id: 'r1', score: 40, subtest: 'Penalaran Umum', seconds: 180, date: '2026-01-01T10:00:00Z', isUtbk: true },
+      { id: 'r2', score: 60, subtest: 'Pengetahuan Kuantitatif', seconds: 240, date: '2026-01-02T10:00:00Z', isUtbk: true },
+      { id: 'r3', score: 80, subtest: 'Penalaran Matematika', seconds: 300, date: '2026-01-03T10:00:00Z', isUtbk: true },
+    ];
+    render(<UtbkView user={{ ...defaultProfile(), mode: 'student', utbkResults: results }} updateUser={vi.fn()} locale="id" tFn={tFn} navigate={vi.fn()} />);
+
+    const chart = screen.getByRole('img', { name: tFn('utbk.scoreHistoryTitle') });
+    expect(chart.querySelectorAll('circle')).toHaveLength(3);
+    expect([...chart.querySelectorAll('circle')].map((point) => Number(point.getAttribute('cy')))).toEqual([115, 85, 56]);
+    const radar = screen.getByRole('img', { name: tFn('utbk.subtestRadar') });
+    expect(radar.querySelectorAll('polygon')).toHaveLength(1);
+    expect(screen.getByText('40%')).toBeTruthy();
+    expect(screen.getByText('80%')).toBeTruthy();
+    expect(screen.queryByText('65%')).toBeNull();
+  });
+
+  it('validates and persists a user-entered UTBK target', async () => {
+    const updateUser = vi.fn(async () => true);
+    const results = [
+      { id: 'a', score: 50, subtest: 'Penalaran Umum' },
+      { id: 'b', score: 60, subtest: 'Penalaran Umum' },
+      { id: 'c', score: 70, subtest: 'Penalaran Umum' },
+    ];
+    render(<UtbkView user={{ ...defaultProfile(), mode: 'student', utbkTarget: 650, utbkResults: results }} updateUser={updateUser} locale="id" tFn={tFn} navigate={vi.fn()} />);
+
+    fireEvent.change(screen.getByRole('spinbutton', { name: tFn('utbk.target') }), { target: { value: '700' } });
+    fireEvent.click(screen.getByRole('button', { name: tFn('utbk.setTarget') }));
+    await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ utbkTarget: 700 }));
+  });
+
+  it('supports creating, editing, and deleting real bookkeeping transactions', async () => {
+    const notify = vi.fn();
+    const initialProfile = { ...defaultProfile(), mode: 'umkm', transactions: [] };
+    render(<ProfileHarness initialProfile={initialProfile}>{(profile, updateProfile) => <BookkeepingView user={profile} updateUser={updateProfile} locale="id" tFn={tFn} notify={notify} />}</ProfileHarness>);
+
+    fireEvent.click(screen.getByRole('button', { name: tFn('business.addTransaction') }));
+    let form = document.querySelector('.transaction-form');
+    fireEvent.change(within(form).getByLabelText(tFn('business.transactionName')), { target: { value: 'Kopi Susu' } });
+    fireEvent.change(within(form).getByLabelText(tFn('business.amount')), { target: { value: '25000' } });
+    fireEvent.click(within(form).getByRole('button', { name: tFn('common.save') }));
+    await screen.findByText('Kopi Susu');
+
+    let row = screen.getByText('Kopi Susu').closest('.transaction-row');
+    fireEvent.click(within(row).getByRole('button', { name: tFn('common.edit') }));
+    form = document.querySelector('.transaction-form');
+    fireEvent.change(within(form).getByLabelText(tFn('business.transactionName')), { target: { value: 'Kopi Aren' } });
+    fireEvent.click(within(form).getByRole('button', { name: tFn('common.edit') }));
+    await screen.findByText('Kopi Aren');
+    expect(notify).toHaveBeenCalledWith(tFn('business.transactionUpdated'));
+
+    row = screen.getByText('Kopi Aren').closest('.transaction-row');
+    fireEvent.click(within(row).getByRole('button', { name: tFn('common.delete') }));
+    await waitFor(() => expect(screen.queryByText('Kopi Aren')).toBeNull());
+  });
+
+  it('supports planner task editing and records completion only after the task is saved', async () => {
+    const onComplete = vi.fn(async () => true);
+    const onSaved = vi.fn();
+    const initialProfile = { ...defaultProfile(), mode: 'student', tasks: [] };
+    render(<ProfileHarness initialProfile={initialProfile}>{(profile, updateProfile) => <PlannerView user={profile} updateUser={updateProfile} locale="id" tFn={tFn} onComplete={onComplete} onSaved={onSaved} />}</ProfileHarness>);
+
+    const form = document.querySelector('.planner-add');
+    fireEvent.change(within(form).getByLabelText(tFn('planner.task')), { target: { value: 'Belajar aljabar' } });
+    fireEvent.click(within(form).getByRole('button', { name: tFn('planner.addTask') }));
+    await screen.findByText('Belajar aljabar');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+
+    const task = screen.getByText('Belajar aljabar').closest('.planner-task');
+    fireEvent.click(within(task).getByRole('button', { name: tFn('common.edit') }));
+    fireEvent.change(within(document.querySelector('.planner-add')).getByLabelText(tFn('planner.task')), { target: { value: 'Belajar aljabar dasar' } });
+    fireEvent.click(within(document.querySelector('.planner-add')).getByRole('button', { name: tFn('common.save') }));
+    await screen.findByText('Belajar aljabar dasar');
+
+    const updatedTask = screen.getByText('Belajar aljabar dasar').closest('.planner-task');
+    fireEvent.click(within(updatedTask).getByRole('button', { name: tFn('common.finish') }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+  });
+});

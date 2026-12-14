@@ -132,12 +132,12 @@ export const quizQuestions = [
 ];
 
 export const faqs = [
-  ['Bagaimana cara mendaftar?', 'Pilih Daftar, isi nama, email, dan kata sandi. Pada demo ini akun disimpan di perangkat yang sama.'],
+  ['Bagaimana cara mendaftar?', 'Pilih Daftar, isi nama, email, dan kata sandi. Konfirmasi email untuk menyelesaikan pendaftaran; profil dan progres tersimpan pada akun Supabase.'],
   ['Bagaimana cara mengganti mode?', 'Buka menu akun, pilih Pengaturan, lalu Ganti Mode. Konfirmasi pilihanmu.'],
   ['Apa beda mode Pelajar dan UMKM?', 'Mode Pelajar berisi alat belajar dan latihan. Mode UMKM berisi alat pencatatan dan pengembangan usaha.'],
   ['Bagaimana Ringkas Materi bekerja?', 'Pilih sumber dan kirim teks untuk membuat ringkasan contoh. Pemrosesan AI belum tersambung di demo ini.'],
   ['Apakah LearnyBee gratis?', 'Ini prototipe akademik. Tidak ada transaksi atau pembelian sungguhan dalam demo.'],
-  ['Apakah data saya aman?', 'Data demo disimpan secara lokal di perangkatmu dan tidak dikirim ke server. Hindari menggunakan informasi sensitif.'],
+  ['Apakah data saya aman?', 'Profil dan progres tersimpan di database Supabase proyek ini. Kebijakan keamanan tingkat baris (RLS) membatasi setiap akun pada profilnya sendiri. Hindari informasi sensitif; menghapus data browser tidak menghapus data cloud.'],
   ['Bagaimana cara menghubungi kami?', 'Gunakan borang Kontak. Butiran e-mel dan media sosial pada halaman itu ialah contoh.'],
   ['Apa batasan fitur AI?', 'AI belum disambungkan. Jawapan contoh boleh kurang tepat; gunakan sebagai bantuan belajar, bukan untuk meniru.'],
 ];
