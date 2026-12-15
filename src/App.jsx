@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, BookOpen, BriefcaseBusiness, Check, ChevronDown, ChevronRight,
-  CircleHelp, Flame, Globe2, GraduationCap, Languages, LogOut, Menu, Settings, Sparkles,
+  Flame, Globe2, GraduationCap, Languages, LogOut, Menu, Settings, Sparkles,
   UserRound, X, Heart, Users, ShieldCheck, Lightbulb, Compass, ArrowUpRight, WifiOff
 } from 'lucide-react';
 import { LOCALES, t, ACADEMY_TITLES } from './i18n.js';
@@ -9,13 +9,11 @@ import { founders, faqs } from './data.js';
 import { backendConfigured, supabase } from './lib/supabase.js';
 import { PROFILE_FIELDS, loadOrCreateProfile, persistProfilePatch } from './lib/profile.js';
 import { addLocalDays, getStreakState, localDateKey } from './lib/dates.js';
-import TutorErrorBoundary from './TutorErrorBoundary.jsx';
 const DashboardView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.DashboardView })));
 const SummaryView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.SummaryView })));
 const QuizView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.QuizView })));
 const PlannerView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.PlannerView })));
 const FocusView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.FocusView })));
-const TutorView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.TutorView })));
 const LearnView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.LearnView })));
 const GamesView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.GamesView })));
 const UtbkView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.UtbkView })));
@@ -30,7 +28,7 @@ const AcademyView = lazy(() => import('./Views.jsx').then((views) => ({ default:
 const PUBLIC_PAGES = ['company', 'founders', 'privacy', 'faq', 'contact', 'copyright'];
 const STUDENT_NAV = [
   ['dashboard', 'nav.dashboard', 'House'], ['summary', 'nav.summary', 'Notebook'], ['quiz', 'nav.quiz', 'Sparkles'],
-  ['planner', 'nav.planner', 'Calendar'], ['focus', 'nav.focus', 'Timer'], ['tutor', 'nav.tutor', 'Message'],
+  ['planner', 'nav.planner', 'Calendar'], ['focus', 'nav.focus', 'Timer'],
   ['learn', 'nav.learn', 'Book'], ['games', 'nav.games', 'Game'], ['utbk', 'nav.utbk', 'Chart'],
   ['tryout', 'nav.tryout', 'Clipboard'], ['academy', 'nav.academy', 'Briefcase']
 ];
@@ -39,7 +37,7 @@ const BUSINESS_NAV = [
   ['ideas', 'nav.ideas', 'Lightbulb'], ['business-plans', 'nav.businessPlans', 'Briefcase'], ['marketing', 'nav.marketing', 'Trending'], ['academy', 'nav.academy', 'Briefcase']
 ];
 const NAV_ICON = {
-  House: Compass, Notebook: BookOpen, Sparkles, Calendar: BookOpen, Timer: BookOpen, Message: CircleHelp,
+  House: Compass, Notebook: BookOpen, Sparkles, Calendar: BookOpen, Timer: BookOpen,
   Book: BookOpen, Game: Sparkles, Chart: Sparkles, Clipboard: BookOpen, Briefcase: BriefcaseBusiness,
   Wallet: BriefcaseBusiness, Calculator: BriefcaseBusiness, Lightbulb, Trending: ArrowUpRight,
 };
@@ -51,7 +49,7 @@ const readLocal = (key, fallback) => {
   } catch { return fallback; }
 };
 const dateStamp = (date = new Date()) => localDateKey(date);
-const studentPages = new Set(['summary', 'quiz', 'planner', 'focus', 'tutor', 'learn', 'games', 'utbk', 'tryout']);
+const studentPages = new Set(['summary', 'quiz', 'planner', 'focus', 'learn', 'games', 'utbk', 'tryout']);
 const businessPages = new Set(['bookkeeping', 'hpp', 'ideas', 'business-plans', 'marketing']);
 const APP_PAGES = new Set(['landing', 'mode-select', 'dashboard', ...PUBLIC_PAGES, ...STUDENT_NAV.map(([id]) => id), ...BUSINESS_NAV.map(([id]) => id)]);
 const HISTORY_ROUTE_KEY = '__learnybeeRoute';
@@ -340,37 +338,37 @@ const LEGAL_COPY = {
   id: [
     'LearnyBee menggunakan Supabase untuk autentikasi serta penyimpanan nama, email, bahasa, mode, dan progres belajar atau usaha yang terkait dengan akun. Sesi login dan preferensi bahasa juga disimpan di browser.',
     'Hindari memasukkan data sensitif. Kebijakan keamanan database membatasi akses aplikasi ke profil milik akun yang sedang login; penyedia hosting dan autentikasi memproses data untuk menjalankan demo ini.',
-    'Tutor dan formulir kontak masih demo. Ringkasan memproses teks tempelan, file TXT, dan PDF dengan teks yang dapat dipilih di perangkat ini; materi tidak diunggah. Subtitle YouTube harus ditempel sendiri dan PDF pindai memerlukan OCR.',
+    'Formulir kontak masih demo. Ringkasan memproses teks tempelan, file TXT, dan PDF dengan teks yang dapat dipilih di perangkat ini; materi tidak diunggah. Subtitle YouTube harus ditempel sendiri dan PDF pindai memerlukan OCR.',
     'Gunakan Pengaturan > Hapus Akun untuk meminta penghapusan akun dan profil cloud. Menghapus data browser hanya mengakhiri sesi lokal dan tidak menghapus data cloud.',
   ],
   en: [
     'LearnyBee uses Supabase for sign-in and to store the name, email, language, selected mode, and learning or business progress linked to an account. The browser also keeps the sign-in session and language preference.',
     'Avoid entering sensitive information. Database security policies restrict app access to the signed-in user’s own profile; the hosting and authentication providers process data to run this demo.',
-    'Tutor and contact features remain demos. Study summaries process pasted text, TXT files, and PDFs with selectable text on this device; source material is not uploaded. Paste YouTube captions manually; scanned PDFs require OCR.',
+    'The contact form remains a demo. Study summaries process pasted text, TXT files, and PDFs with selectable text on this device; source material is not uploaded. Paste YouTube captions manually; scanned PDFs require OCR.',
     'Use Settings > Delete account to request deletion of the account and cloud profile. Clearing browser data only removes the local session; it does not delete cloud data.',
   ],
   ja: [
     'LearnyBeeはSupabaseを利用してログインを行い、アカウントに関連する氏名、メールアドレス、言語、モード、学習・事業の進捗を保存します。ログインセッションと言語設定はブラウザーにも保存されます。',
     '機密情報は入力しないでください。データベースのセキュリティポリシーにより、アプリからはログイン中の利用者自身のプロフィールのみアクセスできます。ホスティングと認証の提供元はデモ運用のためにデータを処理します。',
-    'Tutorとお問い合わせ機能はデモです。学習要約は貼り付けたテキスト、TXT、テキスト選択可能なPDFを端末内で処理し、資料はアップロードされません。動画字幕は手動で貼り付けてください。スキャンPDFにはOCRが必要です。',
+    'お問い合わせフォームはデモです。学習要約は貼り付けたテキスト、TXT、テキスト選択可能なPDFを端末内で処理し、資料はアップロードされません。動画字幕は手動で貼り付けてください。スキャンPDFにはOCRが必要です。',
     '設定 > アカウント削除からアカウントとクラウドプロフィールの削除を申請できます。ブラウザーのデータを消去するとローカルセッションのみが削除され、クラウドデータは削除されません。',
   ],
   ar: [
     'تستخدم LearnyBee خدمة Supabase لتسجيل الدخول وحفظ الاسم والبريد الإلكتروني واللغة والوضع المختار وتقدّم التعلّم أو الأعمال المرتبط بالحساب. كما يحفظ المتصفح جلسة الدخول وتفضيل اللغة.',
     'تجنّب إدخال معلومات حساسة. تقصر سياسات أمان قاعدة البيانات وصول التطبيق على ملف المستخدم الذي سجّل الدخول؛ وتعالج خدمات الاستضافة والمصادقة البيانات لتشغيل هذا العرض التجريبي.',
-    'ما تزال ميزتا Tutor والتواصل تجريبيتين. تتم معالجة النص الملصق وملفات TXT وملفات PDF ذات النص القابل للتحديد محليًا لإنشاء الملخص؛ ولا تُرفع المواد. ألصق تسميات الفيديو يدويًا، وتحتاج ملفات PDF الممسوحة إلى OCR.',
+    'نموذج التواصل تجريبي. تتم معالجة النص الملصق وملفات TXT وملفات PDF ذات النص القابل للتحديد محليًا لإنشاء الملخص؛ ولا تُرفع المواد. ألصق تسميات الفيديو يدويًا، وتحتاج ملفات PDF الممسوحة إلى OCR.',
     'استخدم الإعدادات > حذف الحساب لطلب حذف الحساب والملف السحابي. مسح بيانات المتصفح ينهي الجلسة المحلية فقط ولا يحذف البيانات السحابية.',
   ],
   ms: [
     'LearnyBee menggunakan Supabase untuk log masuk dan menyimpan nama, e-mel, bahasa, mod pilihan serta kemajuan pembelajaran atau perniagaan yang dikaitkan dengan akaun. Sesi log masuk dan pilihan bahasa turut disimpan dalam pelayar.',
     'Elakkan memasukkan maklumat sensitif. Dasar keselamatan pangkalan data mengehadkan akses aplikasi kepada profil pemilik akaun yang sedang log masuk; penyedia hos dan pengesahan memproses data untuk menjalankan demo ini.',
-    'Tutor dan borang hubungan masih demo. Ringkasan bahan menggunakan pemprosesan setempat untuk teks yang ditampal, fail TXT dan PDF yang teksnya boleh dipilih; bahan tidak dimuat naik. Tampal sari kata video secara manual; PDF imbasan memerlukan OCR.',
+    'Borang hubungan masih demo. Ringkasan bahan menggunakan pemprosesan setempat untuk teks yang ditampal, fail TXT dan PDF yang teksnya boleh dipilih; bahan tidak dimuat naik. Tampal sari kata video secara manual; PDF imbasan memerlukan OCR.',
     'Gunakan Tetapan > Padam akaun untuk meminta pemadaman akaun dan profil awan. Mengosongkan data pelayar hanya menamatkan sesi setempat dan tidak memadam data awan.',
   ],
   ko: [
     'LearnyBee는 Supabase를 사용해 로그인하고 계정에 연결된 이름, 이메일, 언어, 선택 모드 및 학습·사업 진행 상황을 저장합니다. 로그인 세션과 언어 설정은 브라우저에도 저장됩니다.',
     '민감한 정보는 입력하지 마세요. 데이터베이스 보안 정책은 로그인한 사용자의 프로필에만 앱 접근을 허용하며, 호스팅 및 인증 제공업체는 데모 운영을 위해 데이터를 처리합니다.',
-    'Tutor와 문의 기능은 데모입니다. 학습 요약은 붙여넣은 텍스트, TXT 파일 및 텍스트를 선택할 수 있는 PDF를 기기에서 처리하며 자료를 업로드하지 않습니다. 영상 자막은 직접 붙여넣어야 하고 스캔 PDF에는 OCR이 필요합니다.',
+    '문의 양식은 데모입니다. 학습 요약은 붙여넣은 텍스트, TXT 파일 및 텍스트를 선택할 수 있는 PDF를 기기에서 처리하며 자료를 업로드하지 않습니다. 영상 자막은 직접 붙여넣어야 하고 스캔 PDF에는 OCR이 필요합니다.',
     '설정 > 계정 삭제에서 계정과 클라우드 프로필 삭제를 요청할 수 있습니다. 브라우저 데이터를 지우면 로컬 세션만 삭제되며 클라우드 데이터는 삭제되지 않습니다.',
   ],
 };
@@ -559,6 +557,7 @@ export default function App() {
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [publicReturn, setPublicReturn] = useState(initialRoute?.publicReturn || 'dashboard');
   const [toast, setToast] = useState('');
+  const [quizPreset, setQuizPreset] = useState(null);
   const [learningFlow, setLearningFlow] = useState({ step: 0, level: '', subject: '', major: '', semester: 1, course: '', chapter: '' });
   const [academySelection, setAcademySelection] = useState(null);
   const [hppPreset, setHppPreset] = useState(null);
@@ -802,7 +801,7 @@ export default function App() {
     const returnTarget = page === 'landing' ? 'landing' : (isPublic ? publicReturn : page);
     commitPage(target, { publicReturn: returnTarget });
   };
-  const navigate = (target) => {
+  const navigate = (target, options = {}) => {
     if (PUBLIC_PAGES.includes(target)) { goToPublic(target); return; }
     if (!user) { openAuth(); return; }
     if (!modeConfirmed || !user.mode) { commitPage('mode-select', { replace: true }); return; }
@@ -816,6 +815,7 @@ export default function App() {
       notify(tFn('mode.accessDenied'));
       return;
     }
+    if (target === 'quiz') setQuizPreset(options.quizPreset || null);
     if (target === 'learn') setLearningFlow(user.lastLearningFlow || { step: 0, level: '', subject: '', major: '', semester: user.lastSemester || 1, course: '', chapter: '' });
     if (target === 'academy') setAcademySelection(user.lastAcademySelection || null);
     commitPage(target);
@@ -961,6 +961,7 @@ export default function App() {
     authHydrationRef.current = null;
     setModeConfirmed(false);
     setUser(null);
+    setQuizPreset(null);
     commitPage('landing', { replace: true, authTab: 'signin' });
     setSettingsOpen(false);
     setModeChangeOpen(false);
@@ -1099,10 +1100,9 @@ export default function App() {
       {modeConfirmed && user?.mode && !isPublic && page !== 'landing' && page !== 'mode-select' && <>
         {page === 'dashboard' && <DashboardView user={currentUser} locale={locale} tFn={tFn} navigate={navigate} />}
         {page === 'summary' && <SummaryView locale={locale} tFn={tFn} onComplete={completeSummary} />}
-        {page === 'quiz' && <QuizView locale={locale} tFn={tFn} user={currentUser} onComplete={completeQuiz} />}
+        {page === 'quiz' && <QuizView key={JSON.stringify(quizPreset)} initialPreset={quizPreset} locale={locale} tFn={tFn} user={currentUser} onComplete={completeQuiz} />}
         {page === 'planner' && user.mode === 'student' && <PlannerView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} onComplete={completePlannerTask} onSaved={() => notify(tFn('planner.saved'))} />}
         {page === 'focus' && user.mode === 'student' && <FocusView locale={locale} tFn={tFn} onComplete={completeFocus} />}
-        {page === 'tutor' && user.mode === 'student' && <TutorErrorBoundary locale={locale}><TutorView key={currentUser.id} user={currentUser} locale={locale} tFn={tFn} /></TutorErrorBoundary>}
         {page === 'learn' && user.mode === 'student' && <LearnView flow={learningFlow} setFlow={saveLearningFlow} user={currentUser} locale={locale} tFn={tFn} onComplete={completeLesson} navigate={navigate} />}
         {page === 'games' && user.mode === 'student' && <GamesView locale={locale} tFn={tFn} user={currentUser} onComplete={completeGame} navigate={navigate} />}
         {page === 'utbk' && user.mode === 'student' && <UtbkView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} navigate={navigate} />}

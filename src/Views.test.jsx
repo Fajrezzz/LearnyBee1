@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { AcademyView, BookkeepingView, IdeasView, PlannerView, SummaryView, UtbkView } from './Views.jsx';
+import { AcademyView, BookkeepingView, IdeasView, LearnView, PlannerView, SummaryView, TryoutView, UtbkView } from './Views.jsx';
 import { academyChapters, businessCategories, businessIdeas } from './data.js';
 import { defaultProfile } from './lib/profile.js';
 import { t } from './i18n.js';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const tFn = (key, values) => t('id', key, values);
 
 function ProfileHarness({ initialProfile, children: renderChild }) {
@@ -139,6 +139,50 @@ describe('UMKM business ideas', () => {
   });
 });
 
+describe('learn lesson practice', () => {
+  const baseFlow = { step: 3, level: 'SMP', subject: 'Matematika', chapter: 'Persamaan Linear', chapterIndex: 0, major: '', course: '', semester: 1 };
+  const renderLesson = (flow = baseFlow, navigate = vi.fn()) => render(<LearnView
+    flow={flow} setFlow={vi.fn()} user={{ level: flow.level, completedLessonKeys: [] }} locale="id" tFn={tFn}
+    onComplete={vi.fn(async () => true)} navigate={navigate}
+  />);
+
+  it('replaces the empty video placeholder with a real subject-topic practice question', () => {
+    renderLesson();
+
+    expect(screen.queryByText(tFn('learn.videoPlaceholder'))).toBeNull();
+    expect(screen.getByText(tFn('learn.videoUnavailable'))).toBeTruthy();
+    expect(document.querySelector('.bee-help-card')).toBeNull();
+    expect(screen.getByText(/Tentukan nilai x/u)).toBeTruthy();
+    expect(screen.getByText('Persamaan linear')).toBeTruthy();
+    expect(screen.getByRole('button', { name: tFn('learn.practiceNow') })).toBeTruthy();
+  });
+
+  it('checks a learner answer and routes practice to the matching bank subtopic', () => {
+    const navigate = vi.fn();
+    renderLesson(baseFlow, navigate);
+
+    const options = document.querySelectorAll('.exercise-options button');
+    expect(options.length).toBe(4);
+    fireEvent.click(options[0]);
+    const feedback = screen.getByRole('status').textContent;
+    expect(feedback.includes(tFn('quiz.correct')) || feedback.includes(tFn('quiz.wrong'))).toBe(true);
+    expect([...options].every((option) => option.disabled)).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: tFn('learn.practiceNow') }));
+    expect(navigate).toHaveBeenCalledWith('quiz', { quizPreset: expect.objectContaining({
+      level: 'SMP', subject: 'Matematika', topic: 'Persamaan linear', difficulty: 'medium', count: 5,
+    }) });
+  });
+
+  it('still offers transparent, subject-specific practice when a generic chapter has no exact bank topic', () => {
+    renderLesson({ ...baseFlow, level: 'SMA', subject: 'Bahasa Indonesia', chapter: 'Pengenalan Bahasa Indonesia' });
+
+    expect(screen.getByText(tFn('learn.practiceIntro'))).toBeTruthy();
+    expect(screen.getByText(tFn('learn.videoUnavailable'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: tFn('learn.practiceNow') })).toBeTruthy();
+  });
+});
+
 describe('learner and UMKM views', () => {
   it('keeps UTBK analysis empty until there are three saved practice results', () => {
     render(<UtbkView user={{ ...defaultProfile(), mode: 'student', utbkResults: [{ score: 65, subtest: 'Penalaran Umum' }] }} updateUser={vi.fn()} locale="id" tFn={tFn} navigate={vi.fn()} />);
@@ -146,6 +190,35 @@ describe('learner and UMKM views', () => {
     expect(screen.getByText(tFn('utbk.notEnough'))).toBeTruthy();
     expect(screen.queryByRole('img', { name: tFn('utbk.scoreHistoryTitle') })).toBeNull();
     expect(screen.queryByText('65%')).toBeNull();
+  });
+
+  it('shows each UTBK subtest and sends its selected bank preset to the quiz route', () => {
+    const navigate = vi.fn();
+    render(<UtbkView user={{ ...defaultProfile(), mode: 'student', utbkResults: [] }} updateUser={vi.fn()} locale="id" tFn={tFn} navigate={navigate} />);
+
+    expect(screen.getByRole('heading', { name: tFn('utbk.subtestsTitle') })).toBeTruthy();
+    for (const subtest of ['Penalaran Umum', 'Pemahaman Bacaan dan Menulis', 'Pengetahuan Kuantitatif', 'Literasi Bahasa Indonesia', 'Literasi Bahasa Inggris', 'Penalaran Matematika']) {
+      expect(screen.getByText(subtest)).toBeTruthy();
+    }
+    const englishCard = screen.getByText('Literasi Bahasa Inggris').closest('.utbk-subtest-card');
+    fireEvent.click(within(englishCard).getByRole('button', { name: tFn('utbk.practice') }));
+    expect(navigate).toHaveBeenCalledWith('quiz', { quizPreset: { level: 'UTBK', subject: 'Literasi Bahasa Inggris', difficulty: 'medium', count: 5 } });
+  });
+
+  it('labels the mixed demo tryout as illustrative and keeps it out of UTBK scoring', async () => {
+    const onComplete = vi.fn(async () => true);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<TryoutView locale="id" tFn={tFn} user={defaultProfile()} onComplete={onComplete} navigate={vi.fn()} />);
+
+    expect(screen.getByRole('heading', { name: 'Latihan Campuran · Paket Contoh' })).toBeTruthy();
+    expect(screen.getByText(tFn('tryout.disclaimer'))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: tFn('tryout.start') }));
+    fireEvent.click(screen.getAllByRole('button', { name: tFn('quiz.submit') })[0]);
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    expect(onComplete.mock.calls[0][0]).toMatchObject({ isUtbk: false, subtest: 'Latihan campuran LearnyBee', source: 'demo-sample' });
+    expect(screen.getByText(tFn('tryout.disclaimer'))).toBeTruthy();
+    expect(screen.queryByText(/Tutor Bee/i)).toBeNull();
   });
 
   it('draws UTBK chart points and radar only from recorded practice results', () => {
