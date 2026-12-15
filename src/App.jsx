@@ -9,6 +9,7 @@ import { founders, faqs } from './data.js';
 import { backendConfigured, supabase } from './lib/supabase.js';
 import { PROFILE_FIELDS, loadOrCreateProfile, persistProfilePatch } from './lib/profile.js';
 import { addLocalDays, getStreakState, localDateKey } from './lib/dates.js';
+import TutorErrorBoundary from './TutorErrorBoundary.jsx';
 const DashboardView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.DashboardView })));
 const SummaryView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.SummaryView })));
 const QuizView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.QuizView })));
@@ -1101,7 +1102,7 @@ export default function App() {
         {page === 'quiz' && <QuizView locale={locale} tFn={tFn} user={currentUser} onComplete={completeQuiz} />}
         {page === 'planner' && user.mode === 'student' && <PlannerView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} onComplete={completePlannerTask} onSaved={() => notify(tFn('planner.saved'))} />}
         {page === 'focus' && user.mode === 'student' && <FocusView locale={locale} tFn={tFn} onComplete={completeFocus} />}
-        {page === 'tutor' && user.mode === 'student' && <TutorView locale={locale} tFn={tFn} />}
+        {page === 'tutor' && user.mode === 'student' && <TutorErrorBoundary locale={locale}><TutorView key={currentUser.id} user={currentUser} locale={locale} tFn={tFn} /></TutorErrorBoundary>}
         {page === 'learn' && user.mode === 'student' && <LearnView flow={learningFlow} setFlow={saveLearningFlow} user={currentUser} locale={locale} tFn={tFn} onComplete={completeLesson} navigate={navigate} />}
         {page === 'games' && user.mode === 'student' && <GamesView locale={locale} tFn={tFn} user={currentUser} onComplete={completeGame} navigate={navigate} />}
         {page === 'utbk' && user.mode === 'student' && <UtbkView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} navigate={navigate} />}
