@@ -3,6 +3,7 @@ export const PROFILE_FIELDS = [
   'lastLearningFlow', 'streak', 'longestStreak', 'lastActiveDate', 'activityDates', 'activityLog', 'xp',
   'weeklySessions', 'weeklyGoal', 'tasks', 'transactions', 'favorites', 'quizResults', 'utbkResults',
   'completedLessons', 'completedLessonKeys', 'gameRounds', 'utbkTarget', 'hppPreset', 'academyData', 'lastAcademySelection',
+  'businessPlans', 'lastBusinessIdea', 'audioSettings',
 ];
 
 export function defaultProfile({ id = null, name = '', email = '', language = 'id' } = {}) {
@@ -40,6 +41,9 @@ export function defaultProfile({ id = null, name = '', email = '', language = 'i
     hppPreset: null,
     academyData: {},
     lastAcademySelection: null,
+    businessPlans: [],
+    lastBusinessIdea: '',
+    audioSettings: { enabled: true, volume: 0.35, musicEnabled: false },
   };
 }
 

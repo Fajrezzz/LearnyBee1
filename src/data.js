@@ -1,3 +1,6 @@
+import { businessExpansionCategories, expandedBusinessIdeas, normalizeLegacyBusinessIdea } from './businessExpansion.js';
+import { expandedAcademyChapters } from './academyExpansion.js';
+
 export const founders = [
   { nameKey: 'public.nameOne', roleKey: 'public.ceoRole', descKey: 'public.ceoDesc', image: '/assets/founder-salsabilla.jpg' },
   { nameKey: 'public.nameTwo', roleKey: 'public.financeRole', descKey: 'public.financeDesc', image: '/assets/founder-azura.jpg' },
@@ -6,7 +9,7 @@ export const founders = [
   { nameKey: 'public.nameFive', roleKey: 'public.opsRole', descKey: 'public.opsDesc', image: '/assets/founder-dimas.jpg' },
 ];
 
-export const academyChapters = [
+export const legacyAcademyChapters = [
   {
     week: 1,
     case: 'LearnyBee adalah contoh perusahaan jasa pendidikan digital yang menghubungkan materi belajar, pendampingan, dan praktik usaha dalam satu ruang. Tujuannya membantu pengguna belajar secara terarah dan menerapkan pengetahuan. Nilai yang ditawarkan adalah materi yang dekat, pengalaman yang ramah, serta ruang belajar dan usaha yang terhubung. Sebagai ilustrasi, layanan ini berpotensi mendukung peningkatan keterampilan dan produktivitas.',
@@ -99,7 +102,7 @@ export const majors = [
   { name: 'Umum (semua jurusan)', icon: '✨', courses: ['Bahasa Indonesia', 'Pancasila', 'Bahasa Inggris', 'Penulisan Akademik'] },
 ];
 
-export const businessCategories = [
+export const legacyBusinessCategories = [
   { name: 'Makanan', icon: '🍜', subs: ['Camilan', 'Makanan Berat', 'Frozen Food', 'Kue & Roti'] },
   { name: 'Minuman', icon: '🧋', subs: ['Kopi & Teh', 'Minuman Segar', 'Minuman Sehat'] },
   { name: 'Fashion', icon: '👗', subs: ['Pakaian', 'Aksesoris', 'Thrift & Preloved'] },
@@ -109,7 +112,7 @@ export const businessCategories = [
   { name: 'Pertanian & Perkebunan', icon: '🌱', subs: ['Tanaman Hias', 'Sayur Hidroponik', 'Olahan Hasil Tani'] },
 ];
 
-export const businessIdeas = [
+export const legacyBusinessIdeas = [
   {
     name: 'Keripik Pisang Aneka Rasa', category: 'Makanan', sub: 'Camilan', icon: '🍌',
     desc: 'Camilan keripik pisang dengan beberapa pilihan rasa untuk pesanan lokal.', capital: 280000, margin: '20–30%', difficulty: 'Pemula', costQuantity: 20,
@@ -295,6 +298,13 @@ export const businessIdeas = [
     tips: ['Jangan mencantumkan masa simpan tanpa pengujian yang memadai.', 'Jaga kebersihan proses dan sampaikan bahan yang digunakan.'],
   },
 ];
+
+export const businessCategories = businessExpansionCategories;
+export const businessIdeas = [
+  ...legacyBusinessIdeas.map(normalizeLegacyBusinessIdea),
+  ...expandedBusinessIdeas,
+];
+export const academyChapters = expandedAcademyChapters;
 
 export const quizQuestions = [
   { question: 'Jika 3x + 5 = 20, berapa nilai x?', options: ['3', '5', '7', '15'], answer: 1, explanation: 'Kurangi kedua sisi dengan 5: 3x = 15, lalu bagi 3 sehingga x = 5.' },

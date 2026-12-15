@@ -22,6 +22,7 @@ const TryoutView = lazy(() => import('./Views.jsx').then((views) => ({ default: 
 const BookkeepingView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.BookkeepingView })));
 const HppView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.HppView })));
 const IdeasView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.IdeasView })));
+const BusinessPlansView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.BusinessPlansView })));
 const MarketingView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.MarketingView })));
 const AcademyView = lazy(() => import('./Views.jsx').then((views) => ({ default: views.AcademyView })));
 
@@ -34,7 +35,7 @@ const STUDENT_NAV = [
 ];
 const BUSINESS_NAV = [
   ['dashboard', 'nav.dashboard', 'House'], ['bookkeeping', 'nav.bookkeeping', 'Wallet'], ['hpp', 'nav.hpp', 'Calculator'],
-  ['ideas', 'nav.ideas', 'Lightbulb'], ['marketing', 'nav.marketing', 'Trending'], ['academy', 'nav.academy', 'Briefcase']
+  ['ideas', 'nav.ideas', 'Lightbulb'], ['business-plans', 'nav.businessPlans', 'Briefcase'], ['marketing', 'nav.marketing', 'Trending'], ['academy', 'nav.academy', 'Briefcase']
 ];
 const NAV_ICON = {
   House: Compass, Notebook: BookOpen, Sparkles, Calendar: BookOpen, Timer: BookOpen, Message: CircleHelp,
@@ -50,7 +51,7 @@ const readLocal = (key, fallback) => {
 };
 const dateStamp = (date = new Date()) => localDateKey(date);
 const studentPages = new Set(['summary', 'quiz', 'planner', 'focus', 'tutor', 'learn', 'games', 'utbk', 'tryout']);
-const businessPages = new Set(['bookkeeping', 'hpp', 'ideas', 'marketing']);
+const businessPages = new Set(['bookkeeping', 'hpp', 'ideas', 'business-plans', 'marketing']);
 const APP_PAGES = new Set(['landing', 'mode-select', 'dashboard', ...PUBLIC_PAGES, ...STUDENT_NAV.map(([id]) => id), ...BUSINESS_NAV.map(([id]) => id)]);
 const HISTORY_ROUTE_KEY = '__learnybeeRoute';
 const activityKinds = new Set(['material', 'quiz', 'tryout', 'lesson', 'game', 'focus', 'planner']);
@@ -1050,6 +1051,10 @@ export default function App() {
     setHppPreset(preset);
     commitPage('hpp');
   };
+  const openMarketingStrategy = async (idea) => {
+    const saved = await updateProfile({ lastBusinessIdea: idea?.id || '' });
+    if (saved) commitPage('marketing');
+  };
   const saveLearningFlow = (nextFlow) => {
     const resolved = typeof nextFlow === 'function' ? nextFlow(learningFlow) : nextFlow;
     if (!resolved || typeof resolved !== 'object') return;
@@ -1103,8 +1108,9 @@ export default function App() {
         {page === 'tryout' && user.mode === 'student' && <TryoutView locale={locale} tFn={tFn} user={currentUser} onComplete={completeTryout} navigate={navigate} />}
         {page === 'bookkeeping' && user.mode === 'umkm' && <BookkeepingView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} notify={notify} />}
         {page === 'hpp' && user.mode === 'umkm' && <HppView locale={locale} tFn={tFn} preset={hppPreset || user.hppPreset} />}
-        {page === 'ideas' && user.mode === 'umkm' && <IdeasView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} onUseHpp={openHppPreset} onRecord={recordIdeaCost} />}
-        {page === 'marketing' && user.mode === 'umkm' && <MarketingView locale={locale} tFn={tFn} navigate={navigate} />}
+        {page === 'ideas' && user.mode === 'umkm' && <IdeasView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} onUseHpp={openHppPreset} onRecord={recordIdeaCost} onOpenMarketing={openMarketingStrategy} navigate={navigate} />}
+        {page === 'business-plans' && user.mode === 'umkm' && <BusinessPlansView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} navigate={navigate} />}
+        {page === 'marketing' && user.mode === 'umkm' && <MarketingView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} navigate={navigate} />}
         {page === 'academy' && <AcademyView user={currentUser} updateUser={updateProfile} locale={locale} tFn={tFn} selection={academySelection} setSelection={updateAcademySelection} navigate={navigate} />}
       </>}
       </Suspense>

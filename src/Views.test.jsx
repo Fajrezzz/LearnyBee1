@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AcademyView, BookkeepingView, IdeasView, PlannerView, SummaryView, UtbkView } from './Views.jsx';
-import { businessCategories, businessIdeas } from './data.js';
+import { academyChapters, businessCategories, businessIdeas } from './data.js';
 import { defaultProfile } from './lib/profile.js';
 import { t } from './i18n.js';
 
@@ -18,9 +18,16 @@ function ProfileHarness({ initialProfile, children: renderChild }) {
   return renderChild(profile, updateProfile);
 }
 
-function AcademyHarness({ user, updateUser }) {
+function AcademyHarness({ user: initialUser, updateUser }) {
+  const [profile, setProfile] = useState(initialUser);
   const [selection, setSelection] = useState(null);
-  return <AcademyView user={user} updateUser={updateUser} locale="id" tFn={tFn} selection={selection} setSelection={setSelection} navigate={vi.fn()} />;
+  const saveProfile = async (patch) => {
+    const changes = typeof patch === 'function' ? patch(profile) : patch;
+    const saved = await updateUser(patch);
+    if (saved) setProfile((current) => ({ ...current, ...changes }));
+    return saved;
+  };
+  return <AcademyView user={profile} updateUser={saveProfile} locale="id" tFn={tFn} selection={selection} setSelection={setSelection} navigate={vi.fn()} />;
 }
 
 describe('local study summary', () => {
@@ -72,43 +79,63 @@ describe('local study summary', () => {
 });
 
 describe('UMKM business ideas', () => {
-  it('provides a complete practical example for every business subcategory', () => {
+  it('provides the expanded 15-category catalog and complete economics, execution, and risk guidance', () => {
     const uncovered = businessCategories.flatMap((category) => category.subs
       .filter((subcategory) => !businessIdeas.some((idea) => idea.category === category.name && idea.sub === subcategory))
       .map((subcategory) => `${category.name} / ${subcategory}`));
+    const expandedIdeas = businessIdeas.filter((idea) => !idea.id?.startsWith('legacy-'));
 
-    const subcategoryCount = businessCategories.reduce((total, category) => total + category.subs.length, 0);
+    expect(businessCategories).toHaveLength(15);
     expect(uncovered).toEqual([]);
-    expect(businessIdeas).toHaveLength(subcategoryCount);
+    expect(expandedIdeas.length).toBeGreaterThanOrEqual(30);
     expect(new Set(businessIdeas.map((idea) => idea.name)).size).toBe(businessIdeas.length);
     for (const idea of businessIdeas) {
+      expect(idea.opportunity).toBeTruthy();
+      expect(idea.targetMarket).toBeTruthy();
+      expect(idea.consumerProblem).toBeTruthy();
+      expect(idea.advantage).toBeTruthy();
+      expect(idea.capital).toBeGreaterThan(0);
+      expect(idea.materials.length).toBeGreaterThan(0);
+      expect(idea.equipment.length).toBeGreaterThan(0);
       expect(idea.costQuantity).toBeGreaterThan(0);
       expect(idea.costItems.length).toBeGreaterThan(0);
+      expect(idea.unitHpp).toBeGreaterThan(0);
+      expect(idea.suggestedPrice).toBeGreaterThan(idea.unitHpp);
+      expect(Number.isFinite(idea.scenarioProfit)).toBe(true);
       expect(idea.steps.length).toBeGreaterThan(0);
-      expect(idea.starting.length).toBeGreaterThan(0);
-      expect(idea.tips.length).toBeGreaterThan(0);
+      expect(idea.marketing.length).toBeGreaterThan(0);
+      expect(idea.branding.length).toBeGreaterThan(0);
+      expect(idea.risks.length).toBeGreaterThan(0);
     }
   });
 
-  it('shows useful idea details and a filter-specific empty state, not a coming-soon placeholder', async () => {
+  it('searches and filters the catalog, then exposes HPP, plan, and marketing actions', async () => {
     const initialProfile = { ...defaultProfile(), mode: 'umkm', lastBusinessType: '' };
-    render(<ProfileHarness initialProfile={initialProfile}>{(user, updateUser) => <IdeasView user={user} updateUser={updateUser} locale="id" tFn={tFn} onUseHpp={vi.fn()} onRecord={vi.fn()} />}</ProfileHarness>);
+    const onUseHpp = vi.fn();
+    const onRecord = vi.fn();
+    const onOpenMarketing = vi.fn(async () => true);
+    const navigate = vi.fn();
+    const updateSpy = vi.fn();
+    render(<ProfileHarness initialProfile={initialProfile}>{(user, updateUser) => <IdeasView user={user} updateUser={async (patch) => { updateSpy(patch); return updateUser(patch); }} locale="id" tFn={tFn} onUseHpp={onUseHpp} onRecord={onRecord} onOpenMarketing={onOpenMarketing} navigate={navigate} />}</ProfileHarness>);
 
-    fireEvent.click(screen.getByRole('button', { name: /Jasa/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Les & Pelatihan/ }));
-    expect(await screen.findByText('Les Privat Materi Dasar')).toBeTruthy();
-    expect(screen.queryByText('Segera hadir')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Cari ide, kebutuhan, atau bahan' }), { target: { value: 'Cold Brew' } });
+    expect(await screen.findByText('Cold Brew Konsentrat Botolan')).toBeTruthy();
+    expect(screen.queryByText('Paket Bumbu Dasar Siap Masak')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat detail' }));
+    expect(await screen.findByRole('heading', { name: 'Peluang & Target pelanggan' })).toBeTruthy();
+    expect(screen.getByText('HPP per unit')).toBeTruthy();
+    expect(screen.getByText('Risiko dan mitigasi')).toBeTruthy();
 
-    fireEvent.click(within(document.querySelector('.capital-filter')).getByRole('button', { name: tFn('business.filterHigh') }));
-    expect(await screen.findByText('Tidak ada ide pada rentang modal ini')).toBeTruthy();
-    expect(screen.queryByText('Segera hadir')).toBeNull();
-    fireEvent.click(within(document.querySelector('.idea-empty-state')).getByRole('button', { name: tFn('business.filterAll') }));
-    expect(await screen.findByText('Les Privat Materi Dasar')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: tFn('business.details') }));
-    expect(await screen.findByText('Rencana usaha awal')).toBeTruthy();
-    expect(screen.getByText('Cara menjalankan')).toBeTruthy();
-    expect(screen.queryByText(/segera hadir/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Hitung HPP' }));
+    expect(onUseHpp).toHaveBeenCalledWith(expect.objectContaining({ items: expect.any(Array), quantity: 20 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Buka strategi pemasaran' }));
+    expect(onOpenMarketing).toHaveBeenCalledWith(expect.objectContaining({ name: 'Cold Brew Konsentrat Botolan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Buat rencana usaha' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('business-plans'));
+    expect(updateSpy).toHaveBeenCalledWith(expect.any(Function));
+    const planPatch = updateSpy.mock.calls.at(-1)[0]({ ...initialProfile, businessPlans: [] });
+    expect(planPatch.businessPlans).toHaveLength(1);
+    expect(planPatch.businessPlans[0]).toMatchObject({ ideaId: expect.any(String), targetMarket: expect.any(String), price: expect.any(Number) });
   });
 });
 
@@ -153,7 +180,7 @@ describe('learner and UMKM views', () => {
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ utbkTarget: 700 }));
   });
 
-  it('saves Business Academy worksheets to the current mode and restores them later', async () => {
+  it('persists mode-specific Academy quiz, assignment, progress, and completion', async () => {
     const initialProfile = { ...defaultProfile(), mode: 'umkm', academyData: {} };
     let savedProfile = initialProfile;
     const updateUser = vi.fn(async (patch) => {
@@ -162,20 +189,27 @@ describe('learner and UMKM views', () => {
       return true;
     });
     const app = render(<AcademyHarness user={savedProfile} updateUser={updateUser} />);
+    const chapter = academyChapters[0];
 
+    expect(academyChapters).toHaveLength(16);
+    expect(chapter.modeContent.student.assignment).not.toBe(chapter.modeContent.umkm.assignment);
     fireEvent.click(document.querySelector('.academy-card'));
-    fireEvent.click(screen.getByRole('button', { name: tFn('academy.apply') }));
-    fireEvent.change(screen.getByLabelText('Nama usaha'), { target: { value: 'Dapur Sore' } });
-    fireEvent.click(screen.getByRole('button', { name: tFn('common.save') }));
-    expect(await screen.findByText(tFn('account.savedCloud'))).toBeTruthy();
-    expect(savedProfile.academyData.umkm['0'].values.name).toBe('Dapur Sore');
+    fireEvent.click(screen.getByRole('tab', { name: 'Kuis interaktif' }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(chapter.quiz.options[chapter.quiz.answer]) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Periksa jawaban' }));
+    await waitFor(() => expect(savedProfile.academyData.umkm[chapter.id].quizCorrect).toBe(true));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Tugas praktik' }));
+    fireEvent.change(screen.getByLabelText('Jawabanmu'), { target: { value: 'Saya akan menguji ide ini lewat wawancara singkat.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan tugas' }));
+    await waitFor(() => expect(savedProfile.academyData.umkm[chapter.id].assignmentSaved).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Tandai modul selesai' }));
+    await waitFor(() => expect(savedProfile.academyData.umkm[chapter.id].completed).toBe(true));
     expect(savedProfile.academyData.student).toBeUndefined();
 
     app.unmount();
     render(<AcademyHarness user={savedProfile} updateUser={updateUser} />);
-    fireEvent.click(document.querySelector('.academy-card'));
-    fireEvent.click(screen.getByRole('button', { name: tFn('academy.apply') }));
-    expect(screen.getByLabelText('Nama usaha').value).toBe('Dapur Sore');
+    expect(document.querySelector('.academy-card.module-complete')).toBeTruthy();
   });
 
   it('supports creating, editing, and deleting real bookkeeping transactions', async () => {
