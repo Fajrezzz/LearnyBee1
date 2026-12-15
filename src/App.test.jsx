@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { t } from './i18n.js';
 
 const authMocks = vi.hoisted(() => ({
@@ -25,7 +25,7 @@ vi.mock('./lib/supabase.js', () => ({
   },
 }));
 vi.mock('./lib/profile.js', () => ({
-  PROFILE_FIELDS: ['tasks', 'transactions', 'favorites', 'quizResults', 'utbkResults', 'activityDates'],
+  PROFILE_FIELDS: ['tasks', 'transactions', 'favorites', 'quizResults', 'utbkResults', 'activityDates', 'activityLog', 'xp', 'streak', 'longestStreak', 'lastActiveDate', 'weeklySessions'],
   loadOrCreateProfile: profileMocks.loadOrCreateProfile,
   persistProfilePatch: profileMocks.persistProfilePatch,
 }));
@@ -165,6 +165,32 @@ describe('LearnyBee authentication shell', () => {
     expect(umkmChoice.className).toContain('selected');
     expect(screen.queryByRole('heading', { name: new RegExp(t('id', 'business.dashboard')) })).toBeNull();
     expect(authMocks.signInWithPassword).toHaveBeenCalledTimes(2);
+  });
+
+  it('persists a completed generated quiz through the app profile activity flow', async () => {
+    authMocks.getSession.mockResolvedValue({ data: { session: { user: authUser } }, error: null });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: t('id', 'mode.chooseTitle') })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(t('id', 'mode.student')) }));
+    fireEvent.click(screen.getByRole('button', { name: t('id', 'mode.continue') }));
+    expect(await screen.findByRole('heading', { name: /Ruang belajarmu/ })).toBeTruthy();
+
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    fireEvent.click(within(navigation).getByRole('button', { name: t('id', 'nav.quiz') }));
+    expect(await screen.findByRole('heading', { name: t('id', 'quiz.title') })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: t('id', 'quiz.begin') }));
+    expect(await screen.findByText('Soal 1 / 5')).toBeTruthy();
+    for (let question = 2; question <= 5; question += 1) {
+      fireEvent.click(screen.getByRole('button', { name: t('id', 'common.next') }));
+      expect(await screen.findByText(`Soal ${question} / 5`)).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole('button', { name: t('id', 'common.finish') }));
+
+    await waitFor(() => expect(savedProfile.quizResults).toHaveLength(1));
+    expect(savedProfile.quizResults[0]).toMatchObject({ total: 5, correct: 0, score: 0, mode: 'practice' });
+    expect(savedProfile.quizResults[0].questionIds).toHaveLength(5);
+    expect(savedProfile.activityLog.at(-1)).toMatchObject({ kind: 'quiz', resultId: savedProfile.quizResults[0].id, xp: 25 });
   });
 
   it('returns to sign-in after registration requires email confirmation', async () => {
