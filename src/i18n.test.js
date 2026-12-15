@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOCALES, t } from './i18n.js';
+import { ACADEMY_TITLES, LOCALES, t } from './i18n.js';
 
 describe('localized account and progress copy', () => {
   it('provides specific translations for new auth, persistence, and UTBK states in all six locales', () => {
@@ -26,6 +26,13 @@ describe('localized account and progress copy', () => {
       for (const key of keys) {
         expect(t(code, key), `${code}:${key}`).not.toBe(key);
       }
+    }
+  });
+
+  it('localizes all 16 expanded academy module titles in each supported locale', () => {
+    for (const { code } of LOCALES) {
+      expect(ACADEMY_TITLES[code]).toHaveLength(16);
+      expect(ACADEMY_TITLES[code].every(Boolean)).toBe(true);
     }
   });
 
