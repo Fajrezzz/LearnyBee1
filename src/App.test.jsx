@@ -136,6 +136,8 @@ describe('LearnyBee authentication shell', () => {
     expect(menuToggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(menuToggle);
     const mainNavigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(mainNavigation).queryByText(/Tutor Bee/i)).toBeNull();
+    expect(within(mainNavigation).queryByText('nav.tutor')).toBeNull();
     fireEvent.click(within(mainNavigation).getByRole('button', { name: t('id', 'nav.planner') }));
     expect(await screen.findByRole('heading', { name: t('id', 'planner.title') })).toBeTruthy();
     expect(menuToggle.getAttribute('aria-expanded')).toBe('false');

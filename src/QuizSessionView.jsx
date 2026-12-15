@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Clock3, RotateCcw, Sparkles, Trophy } from 'lucide-react';
-import { LEVELS, localizedSubject } from './i18n.js';
+import { LEVELS, SUBJECTS, localizedSubject } from './i18n.js';
 import { getQuestionHistory, rememberQuestionIds } from './lib/quizHistory.js';
-import { generateQuizSession, getQuizSubjects } from './lib/quizGenerator.js';
+import { generateQuizSession, getQuizBankMetadata, getQuizSubjects } from './lib/quizGenerator.js';
 import { getQuizViewCopy } from './lib/learningViewCopy.js';
 const validLevel = (value) => LEVELS.some((item) => item.id === value);
 
@@ -12,15 +12,17 @@ function PageHeading({ eyebrow, title, subtitle, actions }) {
 function Badge({ children }) { return <span className="small-pill">{children}</span>; }
 function randomId() { return `quiz-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`; }
 
-export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete }) {
+export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete, initialPreset = null }) {
   const copy = getQuizViewCopy(locale);
-  const [level, setLevel] = useState(() => validLevel(user?.lastLevel) ? user.lastLevel : 'SMP');
-  const [subject, setSubject] = useState('all');
-  const [topic, setTopic] = useState('');
+  const initialLevel = validLevel(initialPreset?.level) ? initialPreset.level : validLevel(user?.lastLevel) ? user.lastLevel : 'SMP';
+  const [level, setLevel] = useState(initialLevel);
+  const [subject, setSubject] = useState(() => typeof initialPreset?.subject === 'string' ? initialPreset.subject : 'all');
+  const [topic, setTopic] = useState(() => String(initialPreset?.topic || ''));
+  const [material, setMaterial] = useState('');
   const [mode, setMode] = useState('practice');
-  const [difficulty, setDifficulty] = useState('mixed');
-  const [count, setCount] = useState('5');
-  const [timerChoice, setTimerChoice] = useState('300');
+  const [difficulty, setDifficulty] = useState(() => ['easy', 'medium', 'hard', 'mixed'].includes(initialPreset?.difficulty) ? initialPreset.difficulty : 'mixed');
+  const [count, setCount] = useState(() => String([5, 10, 15, 20].includes(Number(initialPreset?.count)) ? Number(initialPreset.count) : 5));
+  const [timerChoice, setTimerChoice] = useState(() => String(Number.isFinite(Number(initialPreset?.timerSeconds)) ? Math.max(0, Number(initialPreset.timerSeconds)) : 300));
   const [session, setSession] = useState(null);
   const [started, setStarted] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -45,9 +47,18 @@ export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete }) {
   const timerSeconds = Number(session?.timerSeconds || 0);
   const minutes = String(Math.floor(Math.max(0, remaining) / 60)).padStart(2, '0');
   const seconds = String(Math.max(0, remaining) % 60).padStart(2, '0');
+  const topicSuggestions = useMemo(() => {
+    const metadata = getQuizBankMetadata(level, subject);
+    const entries = subject === 'all' ? Object.values(metadata || {}) : metadata ? [metadata] : [];
+    return [...new Set(entries.flatMap((entry) => entry.subtopics || []))];
+  }, [level, subject]);
+  const previousLevelRef = useRef(level);
 
   useEffect(() => {
-    setSubject('all'); setTopic(''); setQuizError('');
+    if (previousLevelRef.current !== level) {
+      setSubject('all'); setTopic(''); setQuizError('');
+      previousLevelRef.current = level;
+    }
   }, [level]);
 
   const finishQuiz = async () => {
@@ -64,7 +75,9 @@ export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete }) {
       total: active.questions.length, topic: active.topic || active.subjectLabel || 'Semua mata pelajaran',
       subject: active.subject, level: active.level, difficulty: active.difficulty, mode: active.mode,
       questionIds, date: new Date().toISOString(), seconds: totalSeconds,
-      isUtbk: active.level === 'UTBK', subtest: active.subject === 'all' ? active.topic || 'Campuran' : active.subject,
+      isUtbk: active.level === 'UTBK' && active.subject !== 'all' && SUBJECTS.UTBK.includes(active.subject),
+      subtest: active.subject === 'all' ? active.topic || 'Campuran' : active.subject,
+      source: active.source === 'material' ? 'learner-notes' : 'curriculum-bank',
       bonus: active.timerSeconds > 0 ? Math.floor(remainingSeconds / 20) : 0,
     };
     setLastResult(result);
@@ -102,7 +115,7 @@ export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete }) {
     if (Number(count) < 1 || Number(count) > 20) { setQuizError(copy.questionCount); return; }
     try {
       const generated = generateQuizSession({
-        level, subject, topic, difficulty, count: Number(count), history: getQuestionHistory(user),
+        level, subject, topic, material, locale, difficulty, count: Number(count), history: getQuestionHistory(user),
       });
       const nextSession = {
         ...generated,
@@ -121,7 +134,7 @@ export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete }) {
       setLastResult(null); setResultSaved(null); setFinished(false); setStarted(true);
     } catch (error) {
       console.error('[Quiz] Could not generate a session:', error);
-      setQuizError(error?.code === 'unknown-topic' ? copy.unknownTopic : error?.code === 'history-exhausted' ? copy.noQuestions : copy.noQuestions);
+      setQuizError(error?.code === 'unknown-topic' ? copy.unknownTopic : error?.code === 'insufficient-material' ? copy.insufficientMaterial : error?.code === 'material-too-long' ? copy.materialTooLong : copy.noQuestions);
     }
   };
 
@@ -144,6 +157,7 @@ export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete }) {
       const answerIndex = answers[questionIndex];
       return <article className="answer-review card-surface" key={question.id}><div className="review-question"><span>{questionIndex + 1}</span><strong>{question.question}</strong></div><p className={answerIndex === question.answer ? 'answer-correct' : 'answer-wrong'}>{Number.isInteger(answerIndex) ? `${answerIndex === question.answer ? tFn('quiz.correct') : tFn('quiz.wrong')}: ${question.options[answerIndex]}` : `${copy.noAnswer} · ${copy.answer}: ${question.options[question.answer]}`}</p><small><b>{copy.review}:</b> {question.explanation}</small></article>;
     })}</div>
+    {lastResult.source === 'learner-notes' && <p className="quiz-history-note">{copy.materialResultNote}</p>}
     <p className="quiz-history-note">{copy.localHistory}</p>
   </div>;
 
@@ -152,6 +166,7 @@ export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete }) {
     <section className="active-quiz card-surface">
       <div className="quiz-progress-row"><span>{tFn('quiz.question')} {index + 1} / {questions.length}</span><div className="quiz-progress-track"><i style={{ width: `${((index + 1) / questions.length) * 100}%` }} /></div><Badge>{localizedSubject(current.subject, locale)} · {current.difficulty === 'easy' ? copy.easy : current.difficulty === 'hard' ? copy.hard : copy.medium}</Badge></div>
       <div className="quiz-session-meta"><Badge>{mode === 'challenge' ? copy.challenge : copy.practice}</Badge><Badge>{current.topic}</Badge></div>
+      {session.source === 'material' && questions.length < session.requestedCount && <p className="quiz-history-note" role="status">{copy.materialCountNote.replace('{count}', new Intl.NumberFormat(locale).format(questions.length))}</p>}
       <h1>{current.question}</h1>
       <div className="quiz-options">{current.options.map((option, optionIndex) => <button key={`${current.id}-${optionIndex}`} type="button" aria-label={`${String.fromCharCode(65 + optionIndex)} ${option}`} aria-pressed={currentAnswer === optionIndex} className={`quiz-option ${currentAnswer === optionIndex ? 'chosen' : ''} ${mode === 'practice' && answered && optionIndex === current.answer ? 'correct-option' : ''} ${mode === 'practice' && answered && currentAnswer === optionIndex && !isCorrect ? 'incorrect-option' : ''}`} onClick={() => chooseAnswer(optionIndex)}><span>{String.fromCharCode(65 + optionIndex)}</span>{option}{mode === 'practice' && answered && optionIndex === current.answer && <Check size={17} />}</button>)}</div>
       {mode === 'practice' && answered && <div className={`quiz-inline-explanation ${isCorrect ? 'is-correct' : 'is-incorrect'}`} role="status"><strong>{isCorrect ? copy.correct : copy.incorrect}</strong><p><b>{copy.review}:</b> {current.explanation}</p></div>}
@@ -166,8 +181,9 @@ export function GeneratedQuizView({ locale = 'id', tFn, user, onComplete }) {
       <section className="quiz-setup card-surface">
         <span className="setup-icon"><Sparkles size={21} /></span><h2>{copy.setupTitle}</h2>
         <label className="field-label">{tFn('quiz.level')}<select value={level} onChange={(event) => setLevel(event.target.value)}>{LEVELS.map((item) => <option key={item.id} value={item.id}>{tFn(item.key)}</option>)}</select></label>
-        <label className="field-label">{copy.subject}<select value={subject} onChange={(event) => setSubject(event.target.value)}><option value="all">{copy.allSubjects}</option>{subjects.map((item) => <option key={item} value={item}>{localizedSubject(item, locale)}</option>)}</select></label>
-        <label className="field-label">{copy.topicFilter}<input value={topic} onChange={(event) => { setTopic(event.target.value); setQuizError(''); }} placeholder={copy.topicHint} /></label>
+        <label className="field-label">{copy.subject}<select value={subject} onChange={(event) => { setSubject(event.target.value); setTopic(''); setQuizError(''); }}><option value="all">{copy.allSubjects}</option>{subjects.map((item) => <option key={item} value={item}>{localizedSubject(item, locale)}</option>)}</select></label>
+        <label className="field-label">{copy.topicFilter}<input aria-label={copy.topicFilter} value={topic} list="quiz-topic-suggestions" onChange={(event) => { setTopic(event.target.value); setQuizError(''); }} placeholder={copy.topicHint} /><datalist id="quiz-topic-suggestions">{topicSuggestions.map((item) => <option key={item} value={item} />)}</datalist><small>{copy.topicHelp}</small></label>
+        <label className="field-label">{copy.materialLabel}<textarea aria-label={copy.materialLabel} rows="5" maxLength={80_000} value={material} onChange={(event) => { setMaterial(event.target.value); setQuizError(''); }} placeholder={copy.materialPlaceholder} /><small>{copy.materialHelp} · {new Intl.NumberFormat(locale).format(material.length)} / {new Intl.NumberFormat(locale).format(80_000)}</small></label>
         <div className="form-row quiz-setting-grid">
           <label className="field-label">{copy.mode}<select value={mode} onChange={(event) => setMode(event.target.value)}><option value="practice">{copy.practice}</option><option value="challenge">{copy.challenge}</option></select></label>
           <label className="field-label">{copy.difficulty}<select value={difficulty} onChange={(event) => setDifficulty(event.target.value)}><option value="mixed">{copy.mixed}</option><option value="easy">{copy.easy}</option><option value="medium">{copy.medium}</option><option value="hard">{copy.hard}</option></select></label>

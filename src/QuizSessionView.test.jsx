@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { t } from './i18n.js';
 
-const generatorMocks = vi.hoisted(() => ({ generateQuizSession: vi.fn(), getQuizSubjects: vi.fn() }));
+const generatorMocks = vi.hoisted(() => ({ generateQuizSession: vi.fn(), getQuizSubjects: vi.fn(), getQuizBankMetadata: vi.fn() }));
 vi.mock('./lib/quizGenerator.js', () => ({
   generateQuizSession: generatorMocks.generateQuizSession,
   getQuizSubjects: generatorMocks.getQuizSubjects,
+  getQuizBankMetadata: generatorMocks.getQuizBankMetadata,
 }));
 
 import { GeneratedQuizView } from './QuizSessionView.jsx';
@@ -31,7 +32,13 @@ function makeSession(turn, count = 5) {
 beforeEach(() => {
   window.localStorage.clear();
   let turn = 0;
-  generatorMocks.getQuizSubjects.mockImplementation(() => ['Matematika', 'IPA']);
+  generatorMocks.getQuizSubjects.mockImplementation((level) => level === 'UTBK'
+    ? ['Penalaran Umum', 'Pemahaman Bacaan dan Menulis', 'Pengetahuan Kuantitatif', 'Literasi Bahasa Indonesia', 'Literasi Bahasa Inggris', 'Penalaran Matematika']
+    : ['Matematika', 'IPA']);
+  generatorMocks.getQuizBankMetadata.mockImplementation((level, subject) => {
+    if (subject === 'all') return Object.fromEntries(generatorMocks.getQuizSubjects(level).map((item) => [item, { subtopics: ['Pecahan'] }]));
+    return { subtopics: ['Pecahan', 'Persamaan linear'] };
+  });
   generatorMocks.generateQuizSession.mockImplementation(({ count = 5 } = {}) => makeSession(++turn, count));
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
@@ -104,5 +111,25 @@ it('keeps the quiz setup and generated state translated in a supported non-Engli
   renderQuiz(vi.fn().mockResolvedValue(true), 'ja');
   expect(screen.getByText('新しい練習を設定')).toBeTruthy();
   expect(screen.getByLabelText('科目')).toBeTruthy();
-  expect(screen.getByText('問題はAIではなく、ローカルのカリキュラム問題集から作成されます。')).toBeTruthy();
+  expect(screen.getByLabelText('学習教材やノートを貼り付け（任意）')).toBeTruthy();
+  expect(screen.getByText(/ノートの文から問題を作成します/u)).toBeTruthy();
+});
+
+it('opens quiz setup with the selected UTBK subtest instead of a generic subject', async () => {
+  render(<GeneratedQuizView locale="id" tFn={tId} user={user} onComplete={vi.fn().mockResolvedValue(true)} initialPreset={{ level: 'UTBK', subject: 'Literasi Bahasa Inggris', difficulty: 'medium' }} />);
+
+  expect(screen.getByLabelText('Tingkat').value).toBe('UTBK');
+  expect(screen.getByLabelText('Mata pelajaran').value).toBe('Literasi Bahasa Inggris');
+  fireEvent.click(beginButton());
+  expect(await screen.findByText('Contoh soal sesi 1, nomor 1?')).toBeTruthy();
+  expect(generatorMocks.generateQuizSession.mock.calls[0][0]).toMatchObject({ level: 'UTBK', subject: 'Literasi Bahasa Inggris', difficulty: 'medium' });
+});
+
+it('passes pasted notes to the local material question flow', () => {
+  renderQuiz();
+  const notes = 'Fotosintesis mengubah energi cahaya menjadi energi kimia. Klorofil membantu tumbuhan menangkap cahaya matahari. Proses ini menghasilkan glukosa.';
+  fireEvent.change(screen.getByLabelText('Tempel materi atau catatan (opsional)'), { target: { value: notes } });
+  fireEvent.change(screen.getByLabelText('Topik atau materi (opsional)'), { target: { value: 'Fotosintesis' } });
+  fireEvent.click(beginButton());
+  expect(generatorMocks.generateQuizSession.mock.calls[0][0]).toMatchObject({ subject: 'all', topic: 'Fotosintesis', material: notes, locale: 'id' });
 });

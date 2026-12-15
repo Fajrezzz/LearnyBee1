@@ -67,10 +67,40 @@ describe('dynamic quiz question bank', () => {
     expect(easy.question).not.toBe(hard.question);
   });
 
-  it('filters by subtopic and rejects an unknown topic rather than returning empty questions', () => {
+  it('filters by subtopic and rejects an unknown topic rather than silently returning unrelated questions', () => {
     const session = generateQuizSession({ level: 'SMP', subject: 'Matematika', topic: 'Pecahan', count: 5, rng: seeded(28) });
     expect(session.questions.every((question) => question.topic === 'Pecahan')).toBe(true);
+
+    const linear = generateQuizSession({ level: 'SMP', subject: 'Matematika', topic: 'Persamaan Linear', count: 1, difficulty: 'medium', rng: seeded(902) });
+    expect(linear.questions).toHaveLength(1);
+    expect(linear.questions[0].topic).toBe('Persamaan linear');
+    expect(linear.questions[0].question).toMatch(/Tentukan nilai x/u);
+    expect(linear.questions[0].options[linear.questions[0].answer]).toMatch(/^x = \d+$/u);
+    expect(linear.questions[0].explanation).toMatch(/Bagi dengan/u);
     expect(() => generateQuizSession({ level: 'SMP', subject: 'Matematika', topic: 'materi yang tidak ada', count: 5 })).toThrow(expect.objectContaining({ code: 'unknown-topic' }));
+  });
+
+  it('builds practice questions from pasted notes without falling back to an unrelated math question', () => {
+    const material = 'Fotosintesis mengubah energi cahaya menjadi energi kimia. Klorofil membantu tumbuhan menangkap cahaya matahari. Proses ini menghasilkan glukosa yang digunakan tumbuhan untuk tumbuh.';
+    const session = generateQuizSession({ level: 'SMP', subject: 'IPA', topic: 'Fotosintesis', material, count: 5, locale: 'id', rng: seeded(80) });
+
+    expect(session).toMatchObject({ subject: 'IPA', topic: 'Fotosintesis', source: 'material', requestedCount: 5, count: 5 });
+    expect(session.questions.every((question) => question.topic === 'Fotosintesis')).toBe(true);
+    expect(session.questions.every((question) => question.question.includes('materi yang kamu masukkan'))).toBe(true);
+    expect(session.questions.some((question) => question.question.includes('fotosintesis') || question.question.includes('Fotosintesis'))).toBe(true);
+    expect(session.questions.every((question) => material.includes(question.options[question.answer]))).toBe(true);
+    expect(session.questions.every((question) => material.includes(question.explanation.split('“')[1]?.split('”')[0] || ''))).toBe(true);
+    expect(session.questions.some((question) => /\d+\s*[+×÷−-]/u.test(question.question))).toBe(false);
+    expect(() => generateQuizSession({ level: 'SMP', subject: 'IPA', material: 'Fotosintesis adalah proses.', count: 5 })).toThrow(expect.objectContaining({ code: 'insufficient-material' }));
+  });
+
+  it('keeps UTBK practice attached to the selected subtest bank', () => {
+    for (const subtest of getQuizSubjects('UTBK')) {
+      const question = generateQuizSession({ level: 'UTBK', subject: subtest, count: 1, rng: seeded(subtest.length) }).questions[0];
+      expect(question.subject).toBe(subtest);
+      expect(question.level).toBe('UTBK');
+      expect(getQuizBankMetadata('UTBK', subtest).familyIds).toContain(question.familyId);
+    }
   });
 
   it('keeps one answer and explanation available with a mixed-level session and clamps unsafe counts', () => {

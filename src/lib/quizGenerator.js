@@ -1,5 +1,6 @@
 import { SUBJECTS } from '../i18n.js';
 import { majors } from '../data.js';
+import { generateMaterialQuestions } from './materialQuiz.js';
 
 export const QUIZ_LEVEL_IDS = ['SD', 'SMP', 'SMA', 'UTBK', 'Mahasiswa'];
 export const QUIZ_DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -144,7 +145,7 @@ const mathLinear = family('math-linear-equation', 'Persamaan linear', (context, 
   const b = int(context.rng, 1, 30) * (safeRandom(context.rng) > 0.5 ? 1 : -1); const c = a * x + b;
   const answer = x;
   const wrong = [x + 1, Math.max(0, x - 1), x + int(context.rng, 2, 5)];
-  return makeQuestion(context, familyRef, `Tentukan nilai x: ${a}x ${b < 0 ? '− ' + Math.abs(b) : '+ ' + b} = ${c}.`, `x = ${answer}`, `Tambahkan ${b < 0 ? Math.abs(b) : -b} pada kedua ruas: ${a}x = ${a * x}. Bagi dengan ${a}, sehingga x = ${answer}.`, wrong.map((value) => `x = ${value}`));
+  return makeQuestion(context, familyRef, `Tentukan nilai x: ${a}x ${b < 0 ? '− ' + Math.abs(b) : '+ ' + b} = ${c}.`, `x = ${answer}`, wrong.map((value) => `x = ${value}`), `Tambahkan ${b < 0 ? Math.abs(b) : -b} pada kedua ruas: ${a}x = ${a * x}. Bagi dengan ${a}, sehingga x = ${answer}.`);
 });
 const mathGeometry = family('math-geometry', 'Geometri dan pengukuran', (context, familyRef) => {
   const a = int(context.rng, 3, 30); const b = int(context.rng, 2, 24); const askArea = safeRandom(context.rng) > 0.45;
@@ -840,7 +841,7 @@ function normalizeQuestion(question) {
 }
 
 export function generateQuizSession({
-  level = 'SMP', subject = 'all', topic = '', difficulty = 'mixed', count = 5, history = [], rng = Math.random,
+  level = 'SMP', subject = 'all', topic = '', material = '', locale = 'id', difficulty = 'mixed', count = 5, history = [], rng = Math.random,
 } = {}) {
   if (!QUIZ_LEVEL_IDS.includes(level)) throw Object.assign(new Error('Unknown quiz level.'), { code: 'invalid-level' });
   if (!['mixed', ...QUIZ_DIFFICULTIES].includes(difficulty)) throw Object.assign(new Error('Unknown quiz difficulty.'), { code: 'invalid-difficulty' });
@@ -849,6 +850,21 @@ export function generateQuizSession({
   if (!subjects.length) throw Object.assign(new Error('No subjects available.'), { code: 'empty-bank' });
   const selectedSubjects = subject === 'all' ? subjects : subjects.includes(subject) ? [subject] : [];
   if (!selectedSubjects.length) throw Object.assign(new Error('Unknown quiz subject.'), { code: 'unknown-subject' });
+  if (String(material ?? '').trim()) {
+    const questions = generateMaterialQuestions({ material, topic, level, subject, difficulty, count: questionCount, locale, rng });
+    const materialTopic = cleanText(topic) || (locale === 'en' ? 'My study notes' : locale === 'ja' ? '学習メモ' : locale === 'ar' ? 'ملاحظاتي الدراسية' : locale === 'ko' ? '학습 노트' : locale === 'ms' ? 'Nota pembelajaran' : 'Materi belajar');
+    return {
+      id: `session-${Date.now().toString(36)}-${hashText(questions.map((item) => item.id).join('|'))}`,
+      level,
+      subject,
+      topic: materialTopic,
+      difficulty,
+      count: questions.length,
+      requestedCount: questionCount,
+      source: 'material',
+      questions,
+    };
+  }
   const normalizedTopic = cleanText(topic).toLocaleLowerCase();
   let families = selectedSubjects.flatMap((item) => familiesFor(level, item).map((entry) => ({ ...entry, subject: item })));
   if (normalizedTopic) {
